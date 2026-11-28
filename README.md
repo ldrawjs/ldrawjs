@@ -21,13 +21,20 @@ the list of what it cannot do yet is further down, and it is not short.
   top of whatever is under the cursor.
 - **Editing.** Drag parts around, select with a click or a dragged rectangle,
   turn, tip, duplicate, delete. Everything can be undone.
+- **Groups.** Group parts to keep them together: a click on one selects them
+  all. Groups can hold groups, can be named, and are saved in the model file
+  the way LeoCAD writes them.
+- **Right-click menu.** Group, ungroup, rename, duplicate, hide and delete,
+  on the parts in the 3D view or on their rows in the model list.
 - **Colours.** The LDraw palette of 320 colours, grouped and searchable. A
   click paints the selected parts.
 - **Files.** Opens and saves LDraw models (`.ldr`, `.mpd`), so models move
   freely between this and other LDraw tools. A copy of the open model is kept
   in the browser and comes back after a reload.
-- **Model list and properties.** Every part of the model in a list, with
-  hide and show, and exact position and rotation for the selected part.
+- **Model list and properties.** The model as a tree of groups and parts.
+  Click a group to close or open it, double-click to rename it, and use the
+  eye at the end of a row to hide or show it. Exact position and rotation for
+  the selected part.
 
 ## Controls
 
@@ -36,6 +43,7 @@ the list of what it cannot do yet is further down, and it is not short.
 | Left click | Select a part. Shift adds or removes. |
 | Left drag on a part | Move it, along with the rest of the selection. |
 | Left drag on empty space | Select with a rectangle. |
+| Right click | Open the menu for the selection, or for the part under the cursor. |
 | Right drag | Turn the camera. |
 | Middle drag, or Shift + right drag | Slide the camera. |
 | Wheel | Zoom towards the cursor. |
@@ -49,6 +57,7 @@ the list of what it cannot do yet is further down, and it is not short.
 | `PageUp` `PageDown` | Move up or down by the height of a plate. |
 | `Ctrl/Cmd + Z`, with `Shift` | Undo, redo. |
 | `Ctrl/Cmd + D` | Duplicate. |
+| `Ctrl/Cmd + G`, with `Shift` | Group, ungroup. |
 | `Ctrl/Cmd + A` | Select everything. |
 | `Ctrl/Cmd + O`, `Ctrl/Cmd + S` | Open, save. With `Shift`, save as. |
 | `Delete` | Delete the selection. |

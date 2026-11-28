@@ -1,4 +1,13 @@
-import { IDENTITY_ROTATION, ORIGIN, type Matrix3, type NewPart, type PartInstance, type Vec3 } from "./model";
+import { dissolveGroups, groupParts, pruneGroups, uniqueGroupName } from "./groups";
+import {
+  IDENTITY_ROTATION,
+  ORIGIN,
+  type Matrix3,
+  type NewPart,
+  type PartGroup,
+  type PartInstance,
+  type Vec3,
+} from "./model";
 
 export type Listener = () => void;
 
@@ -9,20 +18,36 @@ export interface PartChange {
   readonly color?: number;
 }
 
+/** The model at one moment: what a step of undo goes back to. */
+interface Snapshot {
+  readonly parts: readonly PartInstance[];
+  readonly groups: readonly PartGroup[];
+}
+
 /** What an `edit` in progress has done so far. */
-interface EditGroup {
-  /** The parts before the first change; null while nothing has changed. */
-  before: readonly PartInstance[] | null;
+interface Transaction {
+  /** The model before the first change; null while nothing has changed. */
+  before: Snapshot | null;
   changed: boolean;
 }
 
+/** Parts to add to a model, with any groups they bring along. */
+export interface NewContent {
+  readonly parts: readonly NewPart[];
+  /**
+   * Groups for these parts. Their ids only tie the parts and each other
+   * together; the document gives every group an id of its own. A `parent`
+   * may also be a group that is already in the document.
+   */
+  readonly groups?: readonly PartGroup[];
+}
+
 /** A whole model, as read from a file or started afresh. */
-export interface ModelContent {
+export interface ModelContent extends NewContent {
   /** File name, e.g. "car.ldr". */
   readonly name: string;
   /** The lines at the top of the file, before its first part. */
   readonly preamble: readonly string[];
-  readonly parts: readonly NewPart[];
   /**
    * Whether this content is what is in its file. False for a model brought
    * back from the automatic backup with changes that were never saved.
@@ -42,14 +67,16 @@ const HISTORY_LIMIT = 200;
  * This is the single source of truth. The viewport and the panels both read
  * from it and are told when it changes; neither keeps its own copy.
  *
- * Every change to the parts can be undone. Parts are never modified in place
- * (an edit replaces the part, and the list), so a step of history is just the
- * list as it was: undo puts the old list back. The selection is not part of
- * the history, and neither is which parts are hidden: both are about how the
- * model is being looked at, not about the model.
+ * Every change to the parts and their groups can be undone. Neither is ever
+ * modified in place (an edit replaces the part, and the list), so a step of
+ * history is just the lists as they were: undo puts the old lists back. The
+ * selection is not part of the history, and neither is which parts are
+ * hidden: both are about how the model is being looked at, not about the
+ * model.
  */
 export class EditorDocument {
   #parts: readonly PartInstance[] = [];
+  #groups: readonly PartGroup[] = [];
   #selection: ReadonlySet<string> = new Set();
   #hidden: ReadonlySet<string> = new Set();
   #listeners = new Set<Listener>();
@@ -57,17 +84,22 @@ export class EditorDocument {
 
   #name = UNTITLED;
   #preamble: readonly string[] = ["0 Untitled", `0 Name: ${UNTITLED}`];
-  /** The parts as they are in the file, to tell whether anything needs saving. */
-  #savedParts: readonly PartInstance[] | null = this.#parts;
+  /** The model as it is in the file, to tell whether anything needs saving. */
+  #saved: Snapshot | null = this.#snapshot();
   #generation = 0;
 
-  #past: (readonly PartInstance[])[] = [];
-  #future: (readonly PartInstance[])[] = [];
+  #past: Snapshot[] = [];
+  #future: Snapshot[] = [];
   /** Open while `edit` runs: its changes become one step and one notification. */
-  #group: EditGroup | null = null;
+  #transaction: Transaction | null = null;
 
   get parts(): readonly PartInstance[] {
     return this.#parts;
+  }
+
+  /** The groups parts are in. Every group has at least one part. */
+  get groups(): readonly PartGroup[] {
+    return this.#groups;
   }
 
   get selection(): ReadonlySet<string> {
@@ -89,9 +121,9 @@ export class EditorDocument {
     return this.#preamble;
   }
 
-  /** Whether the parts differ from what was last saved or opened. */
+  /** Whether the model differs from what was last saved or opened. */
   get isModified(): boolean {
-    return this.#parts !== this.#savedParts;
+    return this.#parts !== this.#saved?.parts || this.#groups !== this.#saved.groups;
   }
 
   /**
@@ -123,15 +155,15 @@ export class EditorDocument {
    * it once, when all of it is done.
    */
   edit(changes: () => void): void {
-    if (this.#group) return changes();
-    const group: EditGroup = { before: null, changed: false };
-    this.#group = group;
+    if (this.#transaction) return changes();
+    const transaction: Transaction = { before: null, changed: false };
+    this.#transaction = transaction;
     try {
       changes();
     } finally {
-      this.#group = null;
-      if (group.before) this.#record(group.before);
-      if (group.changed) this.#notify();
+      this.#transaction = null;
+      if (transaction.before) this.#record(transaction.before);
+      if (transaction.changed) this.#notify();
     }
   }
 
@@ -140,12 +172,14 @@ export class EditorDocument {
    * history starts over, since there is nothing of the old model to go back to.
    */
   replace(content: ModelContent): void {
-    this.#parts = content.parts.map((part) => this.#create(part));
+    const adopted = this.#adopt(content, []);
+    this.#parts = adopted.parts;
+    this.#groups = pruneGroups(adopted.parts, adopted.groups);
     this.#selection = new Set();
     this.#hidden = new Set();
     this.#name = content.name;
     this.#preamble = content.preamble;
-    this.#savedParts = content.saved === false ? null : this.#parts;
+    this.#saved = content.saved === false ? null : this.#snapshot();
     this.#past = [];
     this.#future = [];
     this.#generation++;
@@ -154,26 +188,101 @@ export class EditorDocument {
 
   /** Records that the model as it is now is what is in its file. */
   markSaved(name: string = this.#name): void {
-    this.#savedParts = this.#parts;
+    this.#saved = this.#snapshot();
     this.#name = name;
     this.#notify();
   }
 
   addPart(input: NewPart): PartInstance {
-    const part = this.#create(input);
-    this.#apply([...this.#parts, part], null);
-    return part;
+    return this.insert({ parts: [input] })[0]!;
   }
 
-  #create(input: NewPart): PartInstance {
-    return {
-      id: `p${this.#nextId++}`,
-      part: input.part,
-      color: input.color,
-      position: input.position ?? ORIGIN,
-      rotation: input.rotation ?? IDENTITY_ROTATION,
-      ...(input.trailing && input.trailing.length > 0 ? { trailing: input.trailing } : {}),
+  /** Adds parts, and the groups that come with them, as one change. Returns the new parts. */
+  insert(content: NewContent): PartInstance[] {
+    const adopted = this.#adopt(content, this.#groups);
+    if (adopted.parts.length === 0) return [];
+    this.#apply({
+      parts: [...this.#parts, ...adopted.parts],
+      ...(adopted.groups.length > 0 ? { groups: [...this.#groups, ...adopted.groups] } : {}),
+    });
+    return adopted.parts;
+  }
+
+  /**
+   * Makes parts and groups of this document out of what a caller supplied:
+   * every one gets an id of its own, and every group a name no other has.
+   * A group reference is looked up among the groups that came along first,
+   * then among `existing`; one that is found in neither is dropped.
+   */
+  #adopt(content: NewContent, existing: readonly PartGroup[]): { parts: PartInstance[]; groups: PartGroup[] } {
+    const incoming = content.groups ?? [];
+    const names = new Set(existing.map((group) => group.name));
+    const ids = new Map<string, string>();
+    for (const group of incoming) ids.set(group.id, `g${this.#nextId++}`);
+    const known = new Set(existing.map((group) => group.id));
+    const resolve = (id: string | undefined) =>
+      id === undefined ? undefined : (ids.get(id) ?? (known.has(id) ? id : undefined));
+
+    const groups = incoming.map((group): PartGroup => {
+      const name = uniqueGroupName(group.name, names);
+      names.add(name);
+      const parent = resolve(group.parent);
+      return { id: ids.get(group.id)!, name, ...(parent === undefined ? {} : { parent }) };
+    });
+    const parts = content.parts.map((input): PartInstance => {
+      const group = resolve(input.group);
+      return {
+        id: `p${this.#nextId++}`,
+        part: input.part,
+        color: input.color,
+        position: input.position ?? ORIGIN,
+        rotation: input.rotation ?? IDENTITY_ROTATION,
+        ...(input.trailing && input.trailing.length > 0 ? { trailing: input.trailing } : {}),
+        ...(group === undefined ? {} : { group }),
+      };
+    });
+    return { parts, groups };
+  }
+
+  /**
+   * Puts parts in a new group, named `name` or "Group" and a number. Returns
+   * the group, or null if there was nothing to do: no parts, or exactly the
+   * parts of one group.
+   */
+  groupParts(ids: Iterable<string>, name = "Group 1"): PartGroup | null {
+    const created = {
+      id: `g${this.#nextId++}`,
+      name: uniqueGroupName(name, this.#groups.map((group) => group.name)),
     };
+    const result = groupParts(this.#parts, this.#groups, new Set(ids), created);
+    if (!result) return null;
+    this.#apply(result);
+    return this.#groups.find((group) => group.id === created.id) ?? null;
+  }
+
+  /** Takes groups apart. What was in each moves up to the group that held it. */
+  ungroup(ids: Iterable<string>): void {
+    const doomed = [...ids].filter((id) => this.#groups.some((group) => group.id === id));
+    if (doomed.length > 0) this.#apply(dissolveGroups(this.#parts, this.#groups, doomed));
+  }
+
+  /**
+   * Renames a group. Returns the name it ended up with: `name` tidied, with
+   * a number added if another group already has it. A blank name changes
+   * nothing.
+   */
+  renameGroup(id: string, name: string): string | null {
+    const group = this.#groups.find((candidate) => candidate.id === id);
+    if (!group) return null;
+    if (name.trim() === "") return group.name;
+    const others = this.#groups.filter((candidate) => candidate !== group).map((candidate) => candidate.name);
+    const unique = uniqueGroupName(name, others);
+    if (unique !== group.name) {
+      this.#apply({
+        groups: this.#groups.map((candidate) => (candidate === group ? { ...group, name: unique } : candidate)),
+      });
+    }
+    return unique;
   }
 
   /** Removes the given parts, and drops them from the selection. */
@@ -182,7 +291,10 @@ export class EditorDocument {
     const remaining = this.#parts.filter((part) => !doomed.has(part.id));
     if (remaining.length === this.#parts.length) return;
     this.#hidden = new Set([...this.#hidden].filter((id) => !doomed.has(id)));
-    this.#apply(remaining, new Set([...this.#selection].filter((id) => !doomed.has(id))));
+    this.#apply({
+      parts: remaining,
+      selection: new Set([...this.#selection].filter((id) => !doomed.has(id))),
+    });
   }
 
   /** Changes properties of parts, by id. Ids that are not in the document are ignored. */
@@ -207,7 +319,7 @@ export class EditorDocument {
       changed = true;
       return updated;
     });
-    if (changed) this.#apply(next, null);
+    if (changed) this.#apply({ parts: next });
   }
 
   /** Replaces the selection. Ids that are not in the document are ignored. */
@@ -215,7 +327,7 @@ export class EditorDocument {
     const known = new Set(this.#parts.map((part) => part.id));
     const next = new Set([...ids].filter((id) => known.has(id)));
     if (sameSet(next, this.#selection)) return;
-    this.#apply(null, next);
+    this.#apply({ selection: next });
   }
 
   clearSelection(): void {
@@ -236,18 +348,18 @@ export class EditorDocument {
     }
     if (sameSet(next, this.#hidden)) return;
     this.#hidden = next;
-    this.#apply(null, new Set([...this.#selection].filter((id) => !next.has(id))));
+    this.#apply({ selection: new Set([...this.#selection].filter((id) => !next.has(id))) });
   }
 
   showAll(): void {
     this.setHidden([...this.#hidden], false);
   }
 
-  /** Takes back the last change to the parts. False when there is none. */
+  /** Takes back the last change to the model. False when there is none. */
   undo(): boolean {
     const previous = this.#past.pop();
     if (!previous) return false;
-    this.#future.push(this.#parts);
+    this.#future.push(this.#snapshot());
     this.#restore(previous);
     return true;
   }
@@ -256,31 +368,43 @@ export class EditorDocument {
   redo(): boolean {
     const next = this.#future.pop();
     if (!next) return false;
-    this.#past.push(this.#parts);
+    this.#past.push(this.#snapshot());
     this.#restore(next);
     return true;
   }
 
-  #apply(parts: readonly PartInstance[] | null, selection: ReadonlySet<string> | null): void {
-    if (parts) {
-      if (!this.#group) this.#record(this.#parts);
-      else this.#group.before ??= this.#parts;
-      this.#parts = parts;
+  #snapshot(): Snapshot {
+    return { parts: this.#parts, groups: this.#groups };
+  }
+
+  #apply(change: {
+    readonly parts?: readonly PartInstance[];
+    readonly groups?: readonly PartGroup[];
+    readonly selection?: ReadonlySet<string>;
+  }): void {
+    if (change.parts || change.groups) {
+      const before = this.#snapshot();
+      if (!this.#transaction) this.#record(before);
+      else this.#transaction.before ??= before;
+      this.#parts = change.parts ?? this.#parts;
+      // A group whose last part has gone goes with it.
+      this.#groups = pruneGroups(this.#parts, change.groups ?? this.#groups);
     }
-    if (selection) this.#selection = selection;
-    if (this.#group) this.#group.changed = true;
+    if (change.selection) this.#selection = change.selection;
+    if (this.#transaction) this.#transaction.changed = true;
     else this.#notify();
   }
 
   /** Remembers a state to return to. A new change makes redo meaningless. */
-  #record(previous: readonly PartInstance[]): void {
+  #record(previous: Snapshot): void {
     this.#past.push(previous);
     if (this.#past.length > HISTORY_LIMIT) this.#past.shift();
     this.#future = [];
   }
 
-  #restore(parts: readonly PartInstance[]): void {
+  #restore({ parts, groups }: Snapshot): void {
     this.#parts = parts;
+    this.#groups = groups;
     const known = new Set(parts.map((part) => part.id));
     this.#selection = new Set([...this.#selection].filter((id) => known.has(id)));
     this.#hidden = new Set([...this.#hidden].filter((id) => known.has(id)));

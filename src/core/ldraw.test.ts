@@ -193,3 +193,96 @@ describe("serializeModel", () => {
     expect(text).not.toContain("a note about the plate");
   });
 });
+
+describe("groups in model files", () => {
+  const BRICK = "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat";
+  const PLATE = "1 1 0 -8 0 1 0 0 0 1 0 0 0 1 3020.dat";
+  const grouped = [
+    "0 Grouped",
+    BRICK,
+    "0 !LEOCAD GROUP BEGIN Chassis",
+    PLATE,
+    "0 !LEOCAD GROUP BEGIN Front wheels",
+    BRICK,
+    "0 STEP",
+    PLATE,
+    "0 !LEOCAD GROUP END",
+    BRICK,
+    "0 !LEOCAD GROUP END",
+    PLATE,
+  ].join("\r\n");
+
+  it("reads LeoCAD's group lines, one group inside another", () => {
+    const model = parseModel(grouped, "grouped.ldr");
+    const [chassis, wheels] = model.groups;
+
+    expect(model.groups.map((group) => group.name)).toEqual(["Chassis", "Front wheels"]);
+    expect(chassis!.parent).toBeUndefined();
+    expect(wheels!.parent).toBe(chassis!.id);
+    expect(model.parts.map((part) => part.group)).toEqual([
+      undefined,
+      chassis!.id,
+      wheels!.id,
+      wheels!.id,
+      chassis!.id,
+      undefined,
+    ]);
+    // The group lines are understood, so they are not also kept as text.
+    expect(model.preamble).toEqual(["0 Grouped"]);
+    expect(model.parts.flatMap((part) => part.trailing ?? [])).toEqual(["0 STEP"]);
+  });
+
+  it("writes them back exactly as they were", () => {
+    const document = new EditorDocument();
+    document.replace({ ...parseModel(grouped, "grouped.ldr") });
+    expect(serializeModel(document)).toBe(grouped + "\r\n");
+  });
+
+  it("takes two runs of the same name to be one group", () => {
+    const model = parseModel(
+      ["0 !LEOCAD GROUP BEGIN Wheels", BRICK, "0 !LEOCAD GROUP END", PLATE, "0 !LEOCAD GROUP BEGIN Wheels", BRICK].join("\n"),
+      "wheels.ldr",
+    );
+    expect(model.groups).toHaveLength(1);
+    expect(model.parts.map((part) => part.group !== undefined)).toEqual([true, false, true]);
+  });
+
+  it("writes a group whose parts are apart in the model as several runs", () => {
+    const document = new EditorDocument();
+    const a = document.addPart({ part: "3001", color: 4 });
+    document.addPart({ part: "3020", color: 1 });
+    const c = document.addPart({ part: "3001", color: 4 });
+    document.groupParts([a.id, c.id], "Wheels");
+
+    const lines = serializeModel(document).trimEnd().split("\r\n").slice(2);
+    expect(lines.map((line) => line.replace(/^1 .* (\S+)$/, "$1"))).toEqual([
+      "0 !LEOCAD GROUP BEGIN Wheels",
+      "3001.dat",
+      "0 !LEOCAD GROUP END",
+      "3020.dat",
+      "0 !LEOCAD GROUP BEGIN Wheels",
+      "3001.dat",
+      "0 !LEOCAD GROUP END",
+    ]);
+    // And reading that gives the one group back.
+    const again = parseModel(serializeModel(document), "again.ldr");
+    expect(again.groups.map((group) => group.name)).toEqual(["Wheels"]);
+  });
+
+  it("puts everything a sub-model brings in into the group its reference is in", () => {
+    const model = parseModel(
+      [
+        "0 FILE main.ldr",
+        "0 !LEOCAD GROUP BEGIN Axles",
+        "1 16 0 0 0 1 0 0 0 1 0 0 0 1 axle.ldr",
+        "0 !LEOCAD GROUP END",
+        "0 FILE axle.ldr",
+        BRICK,
+        PLATE,
+      ].join("\n"),
+      "main.mpd",
+    );
+    expect(model.groups).toHaveLength(1);
+    expect(model.parts.map((part) => part.group)).toEqual([model.groups[0]!.id, model.groups[0]!.id]);
+  });
+});

@@ -1,10 +1,12 @@
-import { onSettled, type Component } from "solid-js";
+import { createSignal, onSettled, Show, type Component } from "solid-js";
 
 import { EditorDocument, type Library } from "../core";
 import { startAutosave } from "./autosave";
+import { ContextMenu } from "./components/ContextMenu";
 import { createEditor, EditorContext } from "./editor";
 import { createFileActions, FilesContext } from "./files";
 import { handleKey } from "./keyboard";
+import { MenuContext, type MenuActions, type MenuRequest } from "./menu";
 import { ColorsPanel } from "./panels/ColorsPanel";
 import { ModelPanel } from "./panels/ModelPanel";
 import { PartsPanel } from "./panels/PartsPanel";
@@ -26,6 +28,10 @@ export const App: Component<{ library: Library }> = (props) => {
   if (import.meta.env.DEV) Object.assign(globalThis, { studio: editor });
 
   const files = createFileActions(editor);
+
+  // One menu at a time, wherever it was asked for.
+  const [menu, setMenu] = createSignal<MenuRequest | null>(null);
+  const menus: MenuActions = { open: (request) => void setMenu(request), close: () => void setMenu(null) };
 
   // Bring back the model from last time, and keep a copy of this one as it changes.
   // On a first visit there is nothing to bring back, and the example model is shown instead.
@@ -54,27 +60,41 @@ export const App: Component<{ library: Library }> = (props) => {
 
   return (
     <EditorContext value={editor}>
-      <FilesContext value={files}>
-        <div class="app" onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
-          <div class="area-toolbar">
-            <Toolbar />
+      <MenuContext value={menus}>
+        <FilesContext value={files}>
+          <div
+            class="app"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={onDrop}
+            // This is an application, not a page: the browser's menu (Back, Reload, View Source)
+            // has no place in it. Fields keep theirs, for copy and paste.
+            onContextMenu={(event) => {
+              if (!(event.target instanceof Element) || !event.target.closest("input, textarea")) {
+                event.preventDefault();
+              }
+            }}
+          >
+            <div class="area-toolbar">
+              <Toolbar />
+            </div>
+            <aside class="area-left">
+              <PartsPanel />
+            </aside>
+            <div class="area-viewport">
+              <ViewportPanel />
+            </div>
+            <aside class="area-right">
+              <ColorsPanel />
+              <ModelPanel />
+              <PropertiesPanel />
+            </aside>
+            <div class="area-status">
+              <StatusBar />
+            </div>
           </div>
-          <aside class="area-left">
-            <PartsPanel />
-          </aside>
-          <div class="area-viewport">
-            <ViewportPanel />
-          </div>
-          <aside class="area-right">
-            <ColorsPanel />
-            <ModelPanel />
-            <PropertiesPanel />
-          </aside>
-          <div class="area-status">
-            <StatusBar />
-          </div>
-        </div>
-      </FilesContext>
+          <Show when={menu()}>{(request) => <ContextMenu request={request()} onClose={menus.close} />}</Show>
+        </FilesContext>
+      </MenuContext>
     </EditorContext>
   );
 };

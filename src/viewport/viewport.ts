@@ -68,6 +68,17 @@ export interface ViewportOptions {
   readonly onPlace?: (position: Vec3) => void;
   /** The user dragged the selected parts by this much (LDU). */
   readonly onMove?: (delta: Vec3) => void;
+  /** The user clicked the right button without dragging: asking for a menu. */
+  readonly onMenu?: (request: MenuRequest) => void;
+}
+
+/** Where a menu was asked for. */
+export interface MenuRequest {
+  /** The part under the cursor, if there was one. */
+  readonly partId: string | null;
+  /** The cursor, in the window's coordinates. */
+  readonly x: number;
+  readonly y: number;
 }
 
 /** Which graphics API ended up drawing the scene. */
@@ -179,6 +190,9 @@ export class Viewport {
   readonly #onSelect: (ids: readonly string[], mode: SelectMode) => void;
   readonly #onPlace: (position: Vec3) => void;
   readonly #onMove: (delta: Vec3) => void;
+  readonly #onMenu: (request: MenuRequest) => void;
+  /** Where the right button went down; it asks for a menu only if it comes up in the same place. */
+  #rightPress: { readonly x: number; readonly y: number } | null = null;
   readonly #renderer: WebGPURenderer;
   readonly #scene = new Scene();
   readonly #camera = new PerspectiveCamera(35, 1, 0.001, 10);
@@ -225,6 +239,7 @@ export class Viewport {
     this.#onSelect = options.onSelect ?? (() => {});
     this.#onPlace = options.onPlace ?? (() => {});
     this.#onMove = options.onMove ?? (() => {});
+    this.#onMenu = options.onMenu ?? (() => {});
     this.#renderer = renderer;
     this.backend = "isWebGPUBackend" in renderer.backend ? "WebGPU" : "WebGL 2";
     this.#materials = new MaterialLibrary(options.library.colors);
@@ -547,6 +562,9 @@ export class Viewport {
   };
 
   readonly #onPointerDown = (event: PointerEvent): void => {
+    // The right button turns the camera, which the camera controls see to. Here
+    // it is only remembered, to tell a click from a drag when it comes up.
+    this.#rightPress = event.button === 2 ? { x: event.clientX, y: event.clientY } : null;
     // A finger drags the camera; only a mouse or a pen selects and drags parts.
     if (event.button !== 0 || event.altKey) return;
     this.#canvas.setPointerCapture(event.pointerId);
@@ -582,6 +600,10 @@ export class Viewport {
   };
 
   readonly #onPointerUp = (event: PointerEvent): void => {
+    const rightPress = this.#rightPress;
+    this.#rightPress = null;
+    if (event.button === 2 && rightPress) return this.#rightClick(rightPress, event);
+
     const gesture = this.#gesture;
     this.#gesture = null;
     if (event.button !== 0 || !gesture) return;
@@ -611,6 +633,20 @@ export class Viewport {
       this.#requestRender();
     }
   };
+
+  /** The right button came up: if it did not drag the camera, it asks for a menu. */
+  #rightClick(press: { readonly x: number; readonly y: number }, event: PointerEvent): void {
+    const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y);
+    // While a part is being placed there is nothing under the cursor to act on.
+    if (moved > CLICK_SLOP || this.#placement || event.pointerType === "touch") return;
+    this.#aim(event);
+    const hit = this.#raycaster.intersectObjects(this.#surfaces(), false)[0];
+    this.#onMenu({
+      partId: hit ? (hit.object.userData.partId as string) : null,
+      x: event.clientX,
+      y: event.clientY,
+    });
+  }
 
   readonly #onPointerLeave = (event: PointerEvent): void => {
     this.#lastPointer = null;

@@ -15,6 +15,7 @@ import {
 } from "../core";
 import { createEditor, type Editor } from "./editor";
 import { handleKey } from "./keyboard";
+import { selectionMenu, type MenuItem } from "./menu";
 
 /** A catalog with two parts, one of which used to go by another id. */
 const catalog = parseCatalog({
@@ -524,6 +525,181 @@ describe("the editor's signals", () => {
   });
 });
 
+describe("groups", () => {
+  /** Five bricks in a row, and an editor looking at them from the front. */
+  function bricks() {
+    const context = setup();
+    lookFrom(context.editor, FRONT);
+    const ids = [0, 1, 2, 3, 4].map(
+      (i) => context.document.addPart({ part: "3001", color: 4, position: [i * 80, -24, 0] }).id,
+    ) as [string, string, string, string, string];
+    return { ...context, ids };
+  }
+  const groupOf = (document: EditorDocument, id: string) => document.parts.find((part) => part.id === id)?.group;
+
+  it("groups the selection and takes the group apart again", () => {
+    const { editor, document, ids, dispose } = bricks();
+    const [a, b, c] = ids;
+    expect(editor.canGroup()).toBe(false);
+    expect(editor.canUngroup()).toBe(false);
+
+    editor.select([a, b], "replace");
+    expect(editor.canGroup()).toBe(true);
+    editor.group();
+    flush();
+    expect(editor.groups().map((group) => group.name)).toEqual(["Group 1"]);
+    expect(groupOf(document, a)).toBe(editor.groups()[0]!.id);
+    // The parts stay selected, and now they are a group: there is nothing more to group.
+    expect(new Set(document.selection)).toEqual(new Set([a, b]));
+    expect(editor.canGroup()).toBe(false);
+    expect(editor.canUngroup()).toBe(true);
+    expect(editor.selectedGroup()?.name).toBe("Group 1");
+
+    // With a part from outside as well, the selection is no longer just that group.
+    editor.select([c], "add");
+    expect(editor.selectedGroup()).toBeNull();
+    expect(editor.canGroup()).toBe(true);
+
+    editor.select([a, b], "replace");
+    editor.ungroup();
+    flush();
+    expect(editor.groups()).toEqual([]);
+    expect(groupOf(document, a)).toBeUndefined();
+    dispose();
+  });
+
+  it("selects a whole group when the 3D view picks one of its parts", () => {
+    const { editor, document, ids, dispose } = bricks();
+    const [a, b, c, d] = ids;
+    editor.select([a, b], "replace");
+    editor.group();
+
+    editor.pick([a], "replace");
+    expect(new Set(document.selection)).toEqual(new Set([a, b]));
+    // Shift and a click on another part adds it; on the group, takes the group out.
+    editor.pick([c], "toggle");
+    expect(document.selection.size).toBe(3);
+    editor.pick([b], "toggle");
+    expect([...document.selection]).toEqual([c]);
+    // A rectangle that touches the group takes all of it.
+    editor.pick([b, d], "add");
+    expect(new Set(document.selection)).toEqual(new Set([a, b, c, d]));
+    // The model tree still selects exactly what was clicked.
+    editor.select([a], "replace");
+    expect([...document.selection]).toEqual([a]);
+    dispose();
+  });
+
+  it("duplicates a group as a group of its own, in one step", () => {
+    const { editor, document, ids, dispose } = bricks();
+    const [a, b, c] = ids;
+    editor.select([a, b], "replace");
+    editor.group();
+    const original = document.groups[0]!;
+
+    editor.duplicate();
+    expect(document.groups.map((group) => group.name)).toEqual(["Group 1", "Group 2"]);
+    const copies = document.parts.slice(5);
+    expect(copies.map((copy) => copy.group)).toEqual([document.groups[1]!.id, document.groups[1]!.id]);
+    expect(new Set(document.selection)).toEqual(new Set(copies.map((copy) => copy.id)));
+    editor.undo();
+    expect(document.groups).toEqual([original]);
+
+    // A copy of one part of a group stays in the group; a copy of a loose part stays loose.
+    editor.select([a, c], "replace");
+    editor.duplicate();
+    expect(document.groups).toEqual([original]);
+    expect(document.parts.slice(5).map((copy) => copy.group)).toEqual([original.id, undefined]);
+    dispose();
+  });
+
+  it("renames a group, opening whatever it is inside first", () => {
+    const { editor, document, ids, dispose } = bricks();
+    const [a, b, c] = ids;
+    editor.select([a, b], "replace");
+    editor.group();
+    editor.select([a, b, c], "replace");
+    editor.group();
+    const [inner, outer] = document.groups as [typeof document.groups[0], typeof document.groups[0]];
+
+    editor.toggleCollapsed(outer.id);
+    editor.toggleCollapsed(inner.id);
+    flush();
+    expect(editor.collapsed()).toEqual(new Set([outer.id, inner.id]));
+
+    editor.startRename(inner.id);
+    flush();
+    expect(editor.renaming()).toBe(inner.id);
+    expect(editor.collapsed()).toEqual(new Set([inner.id]));
+
+    editor.renameGroup(inner.id, "Front wheels");
+    flush();
+    expect(editor.renaming()).toBeNull();
+    expect(editor.groups().find((group) => group.id === inner.id)?.name).toBe("Front wheels");
+
+    editor.toggleCollapsed(inner.id);
+    flush();
+    expect(editor.collapsed().size).toBe(0);
+    dispose();
+  });
+
+  it("keeps groups through saving and opening", async () => {
+    const { editor, document, ids, dispose } = bricks();
+    editor.select([ids[1], ids[2]], "replace");
+    editor.group();
+    editor.renameGroup(document.groups[0]!.id, "Axle");
+    const text = editor.modelText();
+    expect(text).toContain("0 !LEOCAD GROUP BEGIN Axle\r\n");
+
+    await editor.loadModel("again.ldr", text);
+    expect(document.groups.map((group) => group.name)).toEqual(["Axle"]);
+    expect(document.parts.map((part) => part.group !== undefined)).toEqual([false, true, true, false, false]);
+    expect(document.isModified).toBe(false);
+
+    editor.restoreModel("again.ldr", text, false);
+    expect(document.groups.map((group) => group.name)).toEqual(["Axle"]);
+    dispose();
+  });
+
+  it("offers a menu that follows the selection", () => {
+    const { editor, document, ids, dispose } = bricks();
+    const [a, b] = ids;
+    const menu = () =>
+      Object.fromEntries(
+        selectionMenu(editor)
+          .filter((item): item is Exclude<MenuItem, "separator"> => item !== "separator")
+          .map((item) => [item.label, item]),
+      );
+
+    expect(menu()).toMatchObject({
+      Group: { enabled: false },
+      Ungroup: { enabled: false },
+      Duplicate: { enabled: false },
+      Hide: { enabled: false },
+      Delete: { enabled: false },
+      "Select all": { enabled: true },
+      "Show all": { enabled: false },
+    });
+    expect(menu().Rename).toBeUndefined();
+
+    editor.select([a, b], "replace");
+    expect(menu()).toMatchObject({ Group: { enabled: true }, Ungroup: { enabled: false } });
+    menu().Group!.run();
+    expect(menu()).toMatchObject({ Group: { enabled: false }, Ungroup: { enabled: true }, Rename: { enabled: true } });
+
+    menu().Rename!.run();
+    flush();
+    expect(editor.renaming()).toBe(document.groups[0]!.id);
+
+    menu().Hide!.run();
+    expect(document.hidden.size).toBe(2);
+    expect(menu()["Show all"]!.enabled).toBe(true);
+    menu()["Show all"]!.run();
+    expect(document.hidden.size).toBe(0);
+    dispose();
+  });
+});
+
 describe("keyboard shortcuts", () => {
   /** A key press, as far as the shortcut handler looks at it. */
   function key(code: string, modifiers: Partial<KeyboardEvent> = {}): KeyboardEvent {
@@ -562,6 +738,21 @@ describe("keyboard shortcuts", () => {
     expect(document.parts[0]!.rotation).toEqual(quarterTurns("y", -1));
     handleKey(editor, key("ArrowRight"));
     expect(document.parts[0]!.rotation).toEqual(IDENTITY_ROTATION);
+    dispose();
+  });
+
+  it("group with the command key and G, and ungroup with Shift as well", () => {
+    const { editor, document, dispose } = setup();
+    const a = document.addPart({ part: "3001", color: 4 });
+    const b = document.addPart({ part: "3001", color: 4 });
+    editor.select([a.id, b.id], "replace");
+
+    expect(handleKey(editor, key("KeyG", { metaKey: true }))).toBe(true);
+    expect(document.groups).toHaveLength(1);
+    expect(handleKey(editor, key("KeyG", { ctrlKey: true, shiftKey: true }))).toBe(true);
+    expect(document.groups).toHaveLength(0);
+    // G on its own is not a shortcut.
+    expect(handleKey(editor, key("KeyG"))).toBe(false);
     dispose();
   });
 

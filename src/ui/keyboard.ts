@@ -26,6 +26,10 @@ export function handleKey(editor: Editor, event: KeyboardEvent, files?: FileActi
       case "KeyD":
         editor.duplicate();
         return true;
+      case "KeyG":
+        if (event.shiftKey) editor.ungroup();
+        else editor.group();
+        return true;
       case "KeyA":
         editor.selectAll();
         return true;

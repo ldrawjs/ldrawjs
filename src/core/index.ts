@@ -18,7 +18,23 @@ export {
   type PaletteGroup,
 } from "./colors";
 export { libraryUrls, loadConfig, parseConfig, type AppConfig, type LibraryUrls } from "./config";
-export { EditorDocument, UNTITLED, type Listener, type ModelContent, type PartChange } from "./document";
+export {
+  EditorDocument,
+  UNTITLED,
+  type Listener,
+  type ModelContent,
+  type NewContent,
+  type PartChange,
+} from "./document";
+export {
+  copyWholeGroups,
+  partsInGroup,
+  rowOfPart,
+  treeRows,
+  wholeGroups,
+  withWholeGroups,
+  type TreeRow,
+} from "./groups";
 export { parseModel, resolveAliases, serializeModel, type ParsedModel } from "./ldraw";
 export { copiesOf, moveChanges, rotateChanges, viewAxes } from "./edit";
 export {
@@ -38,6 +54,7 @@ export {
   ORIGIN,
   type Matrix3,
   type NewPart,
+  type PartGroup,
   type PartInstance,
   type Vec3,
 } from "./model";

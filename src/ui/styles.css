@@ -570,10 +570,16 @@ button.swatch.selected {
 .tree-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 6px 0 8px;
+  gap: 6px;
+  padding: 0 4px;
   cursor: default;
   white-space: nowrap;
+  font-size: 12px;
+}
+
+/* Every other row a shade apart, so the eye can follow a row to its end. */
+.tree-row.striped {
+  background: color-mix(in srgb, var(--text) 3%, transparent);
 }
 
 .tree-row:hover {
@@ -581,10 +587,87 @@ button.swatch.selected {
 }
 
 .tree-row.selected {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+/* A group with only some of its parts selected. */
+.tree-row.partly {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.tree-row .icon {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.tree-row .disclosure {
+  margin-inline-end: -4px;
+  transition: transform 80ms;
+}
+
+.tree-row .disclosure.open {
+  transform: rotate(90deg);
+}
+
+.tree-group .tree-name {
+  font-weight: 600;
+}
+
+.tree-count {
+  flex: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tree-rename {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
+/* The eye at the end of a row. */
+.eye-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.eye-button .icon {
+  color: inherit;
+}
+
+.eye-button:hover {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  color: var(--text);
+}
+
+.eye-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.tree-row.concealed .eye-button {
+  opacity: 0.55;
 }
 
 .tree-row.concealed .tree-name,
+.tree-row.concealed .tree-count,
+.tree-row.concealed > .icon,
 .tree-row.concealed img,
 .tree-row.concealed .swatch {
   opacity: 0.4;
@@ -592,8 +675,8 @@ button.swatch.selected {
 
 .tree-row img {
   flex: none;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   object-fit: contain;
 }
 
@@ -614,16 +697,68 @@ button.swatch.selected {
   font-weight: 600;
 }
 
-/* Only the row under the cursor, and rows that are hidden, show the control. */
-.tree-row .link-button {
-  flex: none;
+/* ---- Menu at the cursor -------------------------------------------------- */
+
+.context-menu {
+  position: fixed;
+  z-index: 100;
+  /* Out of sight until it has been measured and put where it fits. */
   visibility: hidden;
+  min-width: 190px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  font-size: 12px;
+  outline: none;
+  user-select: none;
 }
 
-.tree-row:hover .link-button,
-.tree-row.concealed .link-button,
-.tree-row .link-button:focus-visible {
-  visibility: visible;
+.context-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: default;
+}
+
+.context-menu button:hover:not(:disabled),
+.context-menu button:focus-visible {
+  background: var(--accent);
+  color: var(--accent-text);
+  outline: none;
+}
+
+.context-menu button:disabled {
+  color: var(--text-muted);
+  opacity: 0.55;
+}
+
+.context-menu kbd {
+  color: var(--text-muted);
+  font: inherit;
+}
+
+.context-menu button:hover:not(:disabled) kbd,
+.context-menu button:focus-visible kbd {
+  color: inherit;
+}
+
+.context-menu hr {
+  height: 1px;
+  margin: 4px 0;
+  border: 0;
+  background: var(--border);
 }
 
 /* ---- Properties ---------------------------------------------------------- */
