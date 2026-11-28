@@ -1,0 +1,39 @@
+/** A point or offset in LDraw space: LDU, with -Y pointing up. */
+export type Vec3 = readonly [x: number, y: number, z: number];
+
+/** A rotation as LDraw writes it on a type 1 line: row-major 3x3. */
+export type Matrix3 = readonly [
+  number, number, number,
+  number, number, number,
+  number, number, number,
+];
+
+export const ORIGIN: Vec3 = [0, 0, 0];
+export const IDENTITY_ROTATION: Matrix3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+/** One part placed in the model. Instances are immutable; edits replace them. */
+export interface PartInstance {
+  /** Unique within the document. Not stored in LDraw files. */
+  readonly id: string;
+  /** Part id in the library, e.g. "3001". */
+  readonly part: string;
+  /** LDraw colour code. */
+  readonly color: number;
+  readonly position: Vec3;
+  readonly rotation: Matrix3;
+  /**
+   * Lines that followed this part in the file it was read from and that the
+   * editor does not interpret (step markers, comments, loose geometry). They
+   * are written back after the part, so that saving does not lose them.
+   */
+  readonly trailing?: readonly string[];
+}
+
+/** What a caller supplies to place a part; the document assigns the id. */
+export interface NewPart {
+  readonly part: string;
+  readonly color: number;
+  readonly position?: Vec3;
+  readonly rotation?: Matrix3;
+  readonly trailing?: readonly string[];
+}

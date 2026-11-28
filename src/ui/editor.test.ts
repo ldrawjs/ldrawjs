@@ -1,0 +1,608 @@
+import { createRoot, flush } from "solid-js";
+import { describe, expect, it } from "vitest";
+
+import {
+  ColorTable,
+  EditorDocument,
+  IDENTITY_ROTATION,
+  libraryUrls,
+  parseCatalog,
+  quarterTurns,
+  type Box,
+  type CatalogPart,
+  type Library,
+  type PointXZ,
+} from "../core";
+import { createEditor, type Editor } from "./editor";
+import { handleKey } from "./keyboard";
+
+/** A catalog with two parts, one of which used to go by another id. */
+const catalog = parseCatalog({
+  categories: ["Brick"],
+  parts: {
+    id: ["3001", "3005"],
+    description: ["Brick 2 x 4", "Brick 1 x 1"],
+    category: [0, 0],
+    keywords: ["", ""],
+    flags: [0, 0],
+  },
+  aliases: { "3001old": "3001" },
+});
+
+/** A library that is never actually fetched from. */
+const library: Library = {
+  urls: libraryUrls({ libraryUrl: "/library/" }),
+  colors: new ColorTable([]),
+  fetchPart: () => Promise.reject(new Error("not available in tests")),
+  loadCatalog: () => Promise.resolve(catalog),
+};
+
+const BRICK: CatalogPart = {
+  id: "3001",
+  description: "Brick 2 x 4",
+  category: 0,
+  keywords: "",
+  pattern: false,
+  sticker: false,
+  secondary: false,
+  searchName: "brick 2x4",
+  searchText: "3001 brick 2x4 ",
+};
+
+const BRICK_BOX: Box = { min: [-40, -4, -20], max: [40, 24, 20] };
+
+/** Creates an editor inside a reactive root and lets its setup settle. */
+function setup(document = new EditorDocument()) {
+  let editor!: Editor;
+  const dispose = createRoot((dispose) => {
+    editor = createEditor(document, library);
+    return dispose;
+  });
+  flush();
+  return { editor, document, dispose };
+}
+
+/** Stands in for the 3D view: every part is a 2 x 4, seen from a given side. */
+function lookFrom(editor: Editor, view: PointXZ) {
+  return editor.connectView({ boxOf: () => BRICK_BOX, viewDirection: () => view });
+}
+
+const FRONT: PointXZ = { x: 0, z: 1 };
+
+describe("placing", () => {
+  it("places the picked part, in the current colour, as often as asked", () => {
+    const { editor, document, dispose } = setup();
+
+    // Nothing picked: a click in the 3D view places nothing.
+    editor.placeAt([0, -24, 0]);
+    expect(document.parts).toEqual([]);
+
+    // Picked and placed within the same event, before any flush.
+    editor.pickPart(BRICK);
+    editor.placeAt([0, -24, 0]);
+    editor.setCurrentColor(1);
+    editor.placeAt([80, -24, 0]);
+
+    expect(document.parts.map((p) => [p.part, p.color, p.position])).toEqual([
+      ["3001", 4, [0, -24, 0]],
+      ["3001", 1, [80, -24, 0]],
+    ]);
+    flush();
+    expect(editor.partCount()).toBe(2);
+    expect(editor.pickedPart()).toBe(BRICK);
+    dispose();
+  });
+
+  it("turns the part being placed rather than the selection", () => {
+    const { editor, document, dispose } = setup();
+    const existing = document.addPart({ part: "3001", color: 4 });
+    document.setSelection([existing.id]);
+
+    editor.pickPart(BRICK);
+    editor.turn(1);
+    editor.placeAt([0, -24, 0]);
+
+    expect(document.parts[0]!.rotation).toEqual(IDENTITY_ROTATION);
+    expect(document.parts[1]!.rotation).toEqual(quarterTurns("y", -1));
+    flush();
+    expect(editor.placementRotation()).toEqual(quarterTurns("y", -1));
+
+    // Picking again starts the right way up.
+    editor.pickPart(BRICK);
+    editor.placeAt([80, -24, 0]);
+    expect(document.parts[2]!.rotation).toEqual(IDENTITY_ROTATION);
+    dispose();
+  });
+});
+
+describe("selecting", () => {
+  it("replaces, adds to and toggles the selection", () => {
+    const { editor, document, dispose } = setup();
+    const a = document.addPart({ part: "3001", color: 4 });
+    const b = document.addPart({ part: "3001", color: 4 });
+    const c = document.addPart({ part: "3001", color: 4 });
+
+    editor.select([a.id], "replace");
+    editor.select([b.id], "replace");
+    expect([...document.selection]).toEqual([b.id]);
+
+    editor.select([a.id, c.id], "add");
+    expect(document.selection.size).toBe(3);
+
+    editor.select([a.id], "toggle");
+    editor.select([a.id, b.id], "toggle");
+    expect(new Set(document.selection)).toEqual(new Set([a.id, c.id]));
+
+    // A click on nothing clears; with Shift held it leaves things alone.
+    editor.select([], "toggle");
+    expect(document.selection.size).toBe(2);
+    editor.select([], "replace");
+    expect(document.selection.size).toBe(0);
+
+    editor.selectAll();
+    expect(document.selection.size).toBe(3);
+    dispose();
+  });
+});
+
+describe("editing the selection", () => {
+  it("moves the selected parts, and only those", () => {
+    const { editor, document, dispose } = setup();
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    const b = document.addPart({ part: "3001", color: 4, position: [100, -24, 0] });
+    editor.select([a.id], "replace");
+
+    editor.moveBy([20, 0, -40]);
+    expect(document.parts[0]!.position).toEqual([20, -24, -40]);
+    expect(document.parts[1]).toBe(b);
+    dispose();
+  });
+
+  it("nudges by the grid step, in the direction the user sees", () => {
+    const { editor, document, dispose } = setup();
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    editor.select([a.id], "replace");
+    const position = () => document.parts[0]!.position;
+
+    lookFrom(editor, FRONT);
+    editor.nudge("forward");
+    expect(position()).toEqual([0, -24, 20]);
+    editor.nudge("right");
+    expect(position()).toEqual([20, -24, 20]);
+    editor.nudge("back");
+    editor.nudge("left");
+    expect(position()).toEqual([0, -24, 0]);
+
+    // Seen from the other side, "forward" is the opposite way.
+    lookFrom(editor, { x: 0.1, z: -1 });
+    editor.nudge("forward");
+    expect(position()).toEqual([0, -24, -20]);
+
+    // A finer grid makes smaller steps; up and down always move by a plate.
+    editor.setGridStep(5);
+    editor.nudge("back");
+    expect(position()).toEqual([0, -24, -15]);
+    editor.nudge("up");
+    expect(position()).toEqual([0, -32, -15]);
+    editor.nudge("down");
+    editor.nudge("down");
+    expect(position()).toEqual([0, -16, -15]);
+    dispose();
+  });
+
+  it("turns the selection about the vertical, there and back", () => {
+    const { editor, document, dispose } = setup();
+    lookFrom(editor, FRONT);
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    editor.select([a.id], "replace");
+
+    editor.turn(1);
+    expect(document.parts[0]!.rotation).toEqual(quarterTurns("y", -1));
+    expect(document.parts[0]!.position).toEqual([0, -24, 0]);
+    editor.turn(-1);
+    expect(document.parts[0]!.rotation).toEqual(IDENTITY_ROTATION);
+    dispose();
+  });
+
+  it("tips the selection over and leaves it standing on the same level", () => {
+    const { editor, document, dispose } = setup();
+    lookFrom(editor, FRONT);
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    editor.select([a.id], "replace");
+
+    editor.tip(1);
+    const tipped = document.parts[0]!;
+    expect(tipped.rotation).not.toEqual(IDENTITY_ROTATION);
+    // Seen from the front it tips about X, so it is still 80 wide; its origin moved up or down
+    // by exactly what keeps the underside on the ground.
+    expect(tipped.position[0]).toBe(0);
+    editor.tip(-1);
+    expect(document.parts[0]!.rotation).toEqual(IDENTITY_ROTATION);
+    expect(document.parts[0]!.position).toEqual([0, -24, 0]);
+    dispose();
+  });
+
+  it("duplicates the selection to the side, as one undo step, and selects the copies", () => {
+    const { editor, document, dispose } = setup();
+    lookFrom(editor, FRONT);
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    const b = document.addPart({ part: "3020", color: 1, position: [0, -32, 0] });
+    editor.select([a.id, b.id], "replace");
+
+    editor.duplicate();
+    expect(document.parts).toHaveLength(4);
+    expect(document.parts.slice(2).map((p) => [p.part, p.color, p.position])).toEqual([
+      ["3001", 4, [20, -24, 0]],
+      ["3020", 1, [20, -32, 0]],
+    ]);
+    expect(new Set(document.selection)).toEqual(new Set(document.parts.slice(2).map((p) => p.id)));
+
+    editor.undo();
+    expect(document.parts).toEqual([a, b]);
+
+    // With nothing selected it does nothing, and records nothing.
+    editor.select([], "replace");
+    editor.duplicate();
+    expect(document.parts).toHaveLength(2);
+    dispose();
+  });
+
+  it("paints the selected parts and makes the colour current", () => {
+    const { editor, document, dispose } = setup();
+    const a = document.addPart({ part: "3001", color: 4 });
+    const b = document.addPart({ part: "3001", color: 4 });
+    editor.select([a.id], "replace");
+
+    editor.paint(1);
+    expect(document.parts.map((p) => p.color)).toEqual([1, 4]);
+    expect(document.parts[1]).toBe(b);
+    flush();
+    expect(editor.currentColor()).toBe(1);
+
+    // New parts follow, and it can be undone.
+    editor.pickPart(BRICK);
+    editor.placeAt([0, -24, 0]);
+    expect(document.parts[2]!.color).toBe(1);
+    editor.undo();
+    editor.undo();
+    expect(document.parts.map((p) => p.color)).toEqual([4, 4]);
+    dispose();
+  });
+
+  it("only changes the current colour when nothing is selected", () => {
+    const { editor, document, dispose } = setup();
+    document.addPart({ part: "3001", color: 4 });
+    editor.paint(14);
+    expect(document.parts[0]!.color).toBe(4);
+    expect(document.canUndo).toBe(true); // the placed part, not the paint
+    document.undo();
+    expect(document.canUndo).toBe(false);
+    flush();
+    expect(editor.currentColor()).toBe(14);
+    dispose();
+  });
+
+  it("deletes the selected parts", () => {
+    const { editor, document, dispose } = setup();
+    const a = document.addPart({ part: "3001", color: 4 });
+    const b = document.addPart({ part: "3020", color: 1 });
+    editor.select([a.id], "replace");
+
+    editor.deleteSelection();
+    expect(document.parts).toEqual([b]);
+    editor.deleteSelection();
+    expect(document.parts).toEqual([b]);
+    dispose();
+  });
+});
+
+describe("the model tree and properties", () => {
+  it("offers the parts, the selection and the hidden parts as live lists", () => {
+    const { editor, document, dispose } = setup();
+    const a = document.addPart({ part: "3001", color: 4 });
+    const b = document.addPart({ part: "3005", color: 1 });
+    editor.select([a.id], "replace");
+    flush();
+    expect(editor.parts()).toEqual([a, b]);
+    expect([...editor.selection()]).toEqual([a.id]);
+
+    editor.setHidden([a.id], true);
+    flush();
+    expect([...editor.hidden()]).toEqual([a.id]);
+    // Hiding deselects, and is not something to undo or to save.
+    expect(editor.selection().size).toBe(0);
+    expect(document.isModified).toBe(true); // from adding the parts, not from hiding
+    editor.undo();
+    expect(document.parts).toEqual([a]);
+
+    editor.showAll();
+    flush();
+    expect(editor.hidden().size).toBe(0);
+    dispose();
+  });
+
+  it("names parts from the catalog once it has loaded", async () => {
+    const { editor, dispose } = setup();
+    // The catalog arrives a moment after the editor starts.
+    await Promise.resolve();
+    await Promise.resolve();
+    flush();
+    expect(editor.catalog()).not.toBeNull();
+    expect(editor.describePart("3001")).toBe("Brick 2 x 4");
+    expect(editor.describePart("no-such-part")).toBe("");
+    dispose();
+  });
+
+  it("sets the exact position and orientation of the one selected part", () => {
+    const { editor, document, dispose } = setup();
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    const b = document.addPart({ part: "3005", color: 1 });
+    editor.select([a.id], "replace");
+
+    editor.setPosition([15, -24, 7.5]);
+    editor.setRotation(quarterTurns("y", 1));
+    expect(document.parts[0]).toMatchObject({ position: [15, -24, 7.5], rotation: quarterTurns("y", 1) });
+    expect(document.parts[1]).toBe(b);
+
+    // With several parts selected, or none, there is no single part to set.
+    editor.select([a.id, b.id], "replace");
+    editor.setPosition([0, 0, 0]);
+    editor.select([], "replace");
+    editor.setPosition([0, 0, 0]);
+    expect(document.parts[0]!.position).toEqual([15, -24, 7.5]);
+    dispose();
+  });
+});
+
+describe("undo and redo", () => {
+  it("reports whether there is anything to undo or redo", () => {
+    const { editor, document, dispose } = setup();
+    expect(editor.canUndo()).toBe(false);
+
+    document.addPart({ part: "3001", color: 4 });
+    flush();
+    expect(editor.canUndo()).toBe(true);
+    expect(editor.canRedo()).toBe(false);
+
+    editor.undo();
+    flush();
+    expect(editor.canUndo()).toBe(false);
+    expect(editor.canRedo()).toBe(true);
+    expect(editor.partCount()).toBe(0);
+
+    editor.redo();
+    flush();
+    expect(editor.partCount()).toBe(1);
+    dispose();
+  });
+});
+
+describe("cancel", () => {
+  it("cancels placing first, and the selection only after that", () => {
+    const { editor, document, dispose } = setup();
+    const a = document.addPart({ part: "3001", color: 4 });
+    editor.select([a.id], "replace");
+    editor.pickPart(BRICK);
+
+    editor.cancel();
+    flush();
+    expect(editor.pickedPart()).toBeNull();
+    expect(document.selection.size).toBe(1);
+
+    editor.cancel();
+    expect(document.selection.size).toBe(0);
+    dispose();
+  });
+});
+
+describe("model files", () => {
+  const FILE = [
+    "0 Little Car",
+    "1 4 0 -24 0 1 0 0 0 1 0 0 0 1 3001old.dat",
+    "0 STEP",
+    "1 1 0 -48 0 1 0 0 0 1 0 0 0 1 3005.dat",
+    "1 2 0 -72 0 1 0 0 0 1 0 0 0 1 no-such-part.dat",
+  ].join("\r\n");
+
+  it("opens a model, bringing renamed parts up to date and counting unknown ones", async () => {
+    const { editor, document, dispose } = setup();
+    document.addPart({ part: "3005", color: 4 });
+
+    const report = await editor.loadModel("car.ldr", FILE);
+
+    expect(report).toEqual({ name: "car.ldr", parts: 3, mergedSubmodels: 0, droppedLines: 0, unknownParts: 1 });
+    expect(document.parts.map((p) => p.part)).toEqual(["3001", "3005", "no-such-part"]);
+    expect(document.isModified).toBe(false);
+    expect(document.canUndo).toBe(false);
+    flush();
+    expect(editor.modelName()).toBe("car.ldr");
+    expect(editor.modified()).toBe(false);
+    expect(editor.partCount()).toBe(3);
+    dispose();
+  });
+
+  it("writes the model back as LDraw text, with what it did not interpret", async () => {
+    const { editor, dispose } = setup();
+    await editor.loadModel("car.ldr", FILE);
+    const text = editor.modelText();
+    // The renamed part is written under its current name.
+    expect(text).toBe(FILE.replace("3001old", "3001") + "\r\n");
+    dispose();
+  });
+
+  it("tracks whether there is something to save", async () => {
+    const { editor, document, dispose } = setup();
+    await editor.loadModel("car.ldr", FILE);
+    editor.select([document.parts[0]!.id], "replace");
+    editor.paint(14);
+    flush();
+    expect(editor.modified()).toBe(true);
+
+    editor.markSaved("car-yellow.ldr");
+    flush();
+    expect(editor.modified()).toBe(false);
+    expect(editor.modelName()).toBe("car-yellow.ldr");
+    dispose();
+  });
+
+  it("starts a new, empty, untitled model", async () => {
+    const { editor, document, dispose } = setup();
+    await editor.loadModel("car.ldr", FILE);
+    editor.newModel();
+    expect(document.parts).toEqual([]);
+    expect(document.name).toBe("untitled.ldr");
+    expect(document.isModified).toBe(false);
+    expect(editor.modelText()).toBe("0 Untitled\r\n0 Name: untitled.ldr\r\n");
+    dispose();
+  });
+
+  it("brings a backed-up model back as it was, saved or not", () => {
+    const { editor, document, dispose } = setup();
+    editor.restoreModel("car.ldr", FILE, false);
+    expect(document.parts).toHaveLength(3);
+    expect(document.name).toBe("car.ldr");
+    expect(document.isModified).toBe(true);
+    // Nothing is looked up: the text is taken as the editor wrote it.
+    expect(document.parts[0]!.part).toBe("3001old");
+
+    editor.restoreModel("car.ldr", FILE, true);
+    expect(document.isModified).toBe(false);
+    dispose();
+  });
+});
+
+describe("the editor's signals", () => {
+  it("mirror the document", () => {
+    const { editor, document, dispose } = setup();
+    expect(editor.partCount()).toBe(0);
+
+    const brick = document.addPart({ part: "3001", color: 4 });
+    document.addPart({ part: "3020", color: 1 });
+    document.setSelection([brick.id]);
+    flush();
+    expect(editor.partCount()).toBe(2);
+    expect(editor.selectionCount()).toBe(1);
+
+    document.removeParts([brick.id]);
+    flush();
+    expect(editor.partCount()).toBe(1);
+    expect(editor.selectionCount()).toBe(0);
+    dispose();
+  });
+
+  it("start from the document's current contents", () => {
+    const document = new EditorDocument();
+    document.addPart({ part: "3001", color: 4 });
+    const { editor, dispose } = setup(document);
+    expect(editor.partCount()).toBe(1);
+    dispose();
+  });
+
+  it("stop following the document once disposed", () => {
+    const { editor, document, dispose } = setup();
+    dispose();
+    document.addPart({ part: "3001", color: 4 });
+    flush();
+    expect(editor.partCount()).toBe(0);
+  });
+
+  it("keep interface state apart from the document", () => {
+    const { editor, document, dispose } = setup();
+    expect(editor.gridStep()).toBe(20);
+
+    editor.setGridStep(5);
+    editor.setRenderer("WebGPU");
+    editor.setMessage("Could not load part 3001");
+    flush();
+    expect(editor.gridStep()).toBe(5);
+    expect(editor.renderer()).toBe("WebGPU");
+    expect(editor.message()).toBe("Could not load part 3001");
+    expect(document.parts).toEqual([]);
+    expect(document.canUndo).toBe(false);
+    dispose();
+  });
+});
+
+describe("keyboard shortcuts", () => {
+  /** A key press, as far as the shortcut handler looks at it. */
+  function key(code: string, modifiers: Partial<KeyboardEvent> = {}): KeyboardEvent {
+    return { code, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...modifiers } as KeyboardEvent;
+  }
+
+  it("go by where the key is, so they work on any keyboard language", () => {
+    const { editor, document, dispose } = setup();
+    lookFrom(editor, FRONT);
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    editor.select([a.id], "replace");
+
+    // W A S D move, whatever letters those keys type.
+    expect(handleKey(editor, key("KeyW"))).toBe(true);
+    expect(document.parts[0]!.position).toEqual([0, -24, 20]);
+    handleKey(editor, key("KeyD"));
+    handleKey(editor, key("KeyS"));
+    handleKey(editor, key("KeyA"));
+    expect(document.parts[0]!.position).toEqual([0, -24, 0]);
+    handleKey(editor, key("PageUp"));
+    expect(document.parts[0]!.position).toEqual([0, -32, 0]);
+    dispose();
+  });
+
+  it("turn with the arrows, undo and redo with the command key", () => {
+    const { editor, document, dispose } = setup();
+    lookFrom(editor, FRONT);
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    editor.select([a.id], "replace");
+
+    handleKey(editor, key("ArrowLeft"));
+    expect(document.parts[0]!.rotation).toEqual(quarterTurns("y", -1));
+    handleKey(editor, key("KeyZ", { metaKey: true }));
+    expect(document.parts[0]!.rotation).toEqual(IDENTITY_ROTATION);
+    handleKey(editor, key("KeyZ", { ctrlKey: true, shiftKey: true }));
+    expect(document.parts[0]!.rotation).toEqual(quarterTurns("y", -1));
+    handleKey(editor, key("ArrowRight"));
+    expect(document.parts[0]!.rotation).toEqual(IDENTITY_ROTATION);
+    dispose();
+  });
+
+  it("tell the command key apart: Ctrl+D duplicates, D alone moves", () => {
+    const { editor, document, dispose } = setup();
+    lookFrom(editor, FRONT);
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    editor.select([a.id], "replace");
+
+    handleKey(editor, key("KeyD", { ctrlKey: true }));
+    expect(document.parts).toHaveLength(2);
+    handleKey(editor, key("KeyA", { metaKey: true }));
+    expect(document.selection.size).toBe(2);
+    handleKey(editor, key("Delete"));
+    expect(document.parts).toEqual([]);
+    dispose();
+  });
+
+  it("save and open through the file actions", () => {
+    const { editor, dispose } = setup();
+    const calls: string[] = [];
+    const files = {
+      newModel: () => calls.push("new"),
+      open: async () => void calls.push("open"),
+      openFile: async () => void calls.push("openFile"),
+      save: async () => void calls.push("save"),
+      saveAs: async () => void calls.push("saveAs"),
+    };
+    expect(handleKey(editor, key("KeyS", { metaKey: true }), files)).toBe(true);
+    expect(handleKey(editor, key("KeyS", { ctrlKey: true, shiftKey: true }), files)).toBe(true);
+    expect(handleKey(editor, key("KeyO", { ctrlKey: true }), files)).toBe(true);
+    expect(calls).toEqual(["save", "saveAs", "open"]);
+    // S alone still moves the selection, and without file actions the browser keeps its keys.
+    expect(handleKey(editor, key("KeyS", { metaKey: true }))).toBe(false);
+    dispose();
+  });
+
+  it("leave other keys to the browser", () => {
+    const { editor, dispose } = setup();
+    expect(handleKey(editor, key("KeyQ"))).toBe(false);
+    expect(handleKey(editor, key("KeyR", { metaKey: true }))).toBe(false);
+    expect(handleKey(editor, key("KeyW", { altKey: true }))).toBe(false);
+    dispose();
+  });
+});

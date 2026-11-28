@@ -1,0 +1,791 @@
+:root {
+  color-scheme: dark light;
+
+  --bg: #16181c;
+  --surface: #1f2228;
+  --surface-raised: #2a2e36;
+  --border: #343944;
+  --text: #e6e8ec;
+  --text-muted: #969caa;
+  --accent: #4c8dff;
+  --accent-text: #ffffff;
+  --viewport-bg: #101216;
+  --viewport-grid: #262a31;
+  --viewport-grid-strong: #474d59;
+
+  --toolbar-height: 44px;
+  --status-height: 26px;
+  --side-width: 300px;
+  --radius: 6px;
+
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #eef0f3;
+    --surface: #ffffff;
+    --surface-raised: #f2f4f7;
+    --border: #d5d9e0;
+    --text: #1c1f24;
+    --text-muted: #6a7180;
+    --accent: #2f6fe4;
+    --accent-text: #ffffff;
+    --viewport-bg: #dfe3e8;
+    --viewport-grid: #cbd0d8;
+    --viewport-grid-strong: #a3aab6;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+
+/* ---- Layout -------------------------------------------------------------- */
+
+.app {
+  display: grid;
+  height: 100%;
+  grid-template-columns: var(--side-width) minmax(0, 1fr) var(--side-width);
+  grid-template-rows: var(--toolbar-height) minmax(0, 1fr) var(--status-height);
+  grid-template-areas:
+    "toolbar toolbar toolbar"
+    "left viewport right"
+    "status status status";
+}
+
+.area-toolbar {
+  grid-area: toolbar;
+}
+
+.area-left {
+  grid-area: left;
+  border-inline-end: 1px solid var(--border);
+}
+
+.area-viewport {
+  grid-area: viewport;
+  min-width: 0;
+  min-height: 0;
+}
+
+.area-right {
+  grid-area: right;
+  border-inline-start: 1px solid var(--border);
+}
+
+.area-status {
+  grid-area: status;
+}
+
+.area-left,
+.area-right {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+}
+
+/* Narrower windows: the side panels shrink before the 3D view does. */
+@media (max-width: 1000px) {
+  :root {
+    --side-width: 220px;
+  }
+}
+
+/* Too narrow for three columns: the 3D view on top, the panels beneath it. */
+@media (max-width: 720px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows:
+      var(--toolbar-height) minmax(0, 1fr) minmax(0, 1fr)
+      var(--status-height);
+    grid-template-areas:
+      "toolbar toolbar"
+      "viewport viewport"
+      "left right"
+      "status status";
+  }
+
+  .area-left,
+  .area-right {
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* ---- Toolbar ------------------------------------------------------------- */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  padding: 0 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+.app-name {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  margin-inline-end: 4px;
+}
+
+.model-name {
+  margin-inline-start: auto;
+  padding-inline-start: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--border);
+}
+
+.toolbar-button {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.toolbar-button.symbol {
+  padding: 0 8px;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.toolbar-button:hover:not(:disabled) {
+  background: var(--surface-raised);
+}
+
+.toolbar-button:focus-visible,
+.toolbar-field select:focus-visible,
+.search-field:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.toolbar-button:disabled {
+  color: var(--text-muted);
+  cursor: default;
+  opacity: 0.6;
+}
+
+.toolbar-button.active {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.toolbar-field {
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.toolbar-field select {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+}
+
+/* ---- Panels -------------------------------------------------------------- */
+
+.panel {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.panel + .panel {
+  border-top: 1px solid var(--border);
+}
+
+/*
+ * The right-hand column: the palette has the most in it and gets the most
+ * room; the properties are never squeezed below what one part's fields need.
+ */
+.area-right > .panel:nth-child(1) {
+  flex-grow: 3;
+}
+
+.area-right > .panel:nth-child(2) {
+  flex-grow: 2;
+}
+
+.area-right > .panel:nth-child(3) {
+  flex-grow: 2;
+  min-height: min(250px, 40%);
+}
+
+.panel-title {
+  flex: none;
+  padding: 8px 12px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px;
+  overflow: auto;
+}
+
+/* The content lays itself out and scrolls its own part. */
+.panel-body.fill {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.panel-body.fill > .empty-state {
+  padding: 12px;
+}
+
+.empty-state {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.search-field {
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+}
+
+/* ---- Colour palette ------------------------------------------------------ */
+
+.palette-controls {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.palette-current {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.palette-current-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-current-code {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.palette {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 0 12px 12px;
+  overflow-y: auto;
+}
+
+.palette > .empty-state {
+  padding-top: 12px;
+}
+
+.palette-section h3 {
+  margin: 12px 0 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.palette-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(22px, 1fr));
+  gap: 4px;
+}
+
+/* A colour chip. See-through colours show a checkerboard behind them. */
+.swatch {
+  display: block;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background:
+    linear-gradient(var(--swatch), var(--swatch)),
+    repeating-conic-gradient(#b8bcc4 0% 25%, #ffffff 0% 50%) 0 0 / 10px 10px;
+}
+
+button.swatch {
+  width: auto;
+  aspect-ratio: 1;
+  height: auto;
+  cursor: pointer;
+}
+
+button.swatch:hover {
+  border-color: var(--text);
+}
+
+button.swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+button.swatch.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* ---- Parts catalog ------------------------------------------------------- */
+
+.catalog-controls {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.category-field {
+  width: 100%;
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+}
+
+.catalog-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--text-muted);
+}
+
+.catalog-kinds label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.catalog-kinds input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.catalog-count {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.part-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.part-grid-sizer {
+  position: relative;
+  overflow: hidden;
+}
+
+.part-grid-rows {
+  display: grid;
+  will-change: transform;
+}
+
+.part-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 4px 4px 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.part-cell:hover {
+  background: var(--surface-raised);
+}
+
+.part-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.part-cell.selected {
+  border-color: var(--accent);
+  background: var(--surface-raised);
+}
+
+.part-cell img {
+  flex: none;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.part-id {
+  flex: none;
+  max-width: 100%;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.part-name {
+  max-width: 100%;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catalog-picked {
+  flex: none;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-raised);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Model tree ---------------------------------------------------------- */
+
+.tree-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.link-button {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  background: var(--surface-raised);
+}
+
+.link-button:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.tree {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.tree > .empty-state {
+  padding: 12px;
+}
+
+.tree-sizer {
+  position: relative;
+  overflow: hidden;
+}
+
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px 0 8px;
+  cursor: default;
+  white-space: nowrap;
+}
+
+.tree-row:hover {
+  background: var(--surface-raised);
+}
+
+.tree-row.selected {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.tree-row.concealed .tree-name,
+.tree-row.concealed img,
+.tree-row.concealed .swatch {
+  opacity: 0.4;
+}
+
+.tree-row img {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.tree-row .swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.tree-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tree-name strong {
+  font-weight: 600;
+}
+
+/* Only the row under the cursor, and rows that are hidden, show the control. */
+.tree-row .link-button {
+  flex: none;
+  visibility: hidden;
+}
+
+.tree-row:hover .link-button,
+.tree-row.concealed .link-button,
+.tree-row .link-button:focus-visible {
+  visibility: visible;
+}
+
+/* ---- Properties ---------------------------------------------------------- */
+
+.property-heading {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.property-heading span {
+  display: block;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.property-color {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.property-color .swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.property-group {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.property-group legend {
+  padding: 0;
+  margin-bottom: 4px;
+  color: var(--text-muted);
+}
+
+.number-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.number-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding-inline-start: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+}
+
+.number-field:focus-within {
+  border-color: var(--accent);
+}
+
+.number-field input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.property-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0 0 12px;
+}
+
+.property-list dt {
+  color: var(--text-muted);
+}
+
+.property-list dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Viewport ------------------------------------------------------------ */
+
+.viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--viewport-bg);
+}
+
+.viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The rectangle dragged out to select parts. */
+.viewport-marquee {
+  position: absolute;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  pointer-events: none;
+}
+
+.viewport-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.startup-error {
+  max-width: 60ch;
+  margin: 15vh auto 0;
+  padding: 0 24px;
+  line-height: 1.6;
+}
+
+.startup-error pre {
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
+
+/* ---- Status bar ---------------------------------------------------------- */
+
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: 100%;
+  padding: 0 12px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.status-message {
+  margin-inline-start: auto;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-hint {
+  color: var(--accent);
+}

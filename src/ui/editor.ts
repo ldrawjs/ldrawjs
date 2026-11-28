@@ -1,0 +1,395 @@
+import { createContext, createSignal, onSettled, type Accessor } from "solid-js";
+
+import {
+  copiesOf,
+  IDENTITY_ROTATION,
+  moveChanges,
+  parseModel,
+  quarterTurns,
+  resolveAliases,
+  rotateChanges,
+  serializeModel,
+  UNTITLED,
+  viewAxes,
+  type Axis,
+  type Box,
+  type Catalog,
+  type CatalogPart,
+  type EditorDocument,
+  type Library,
+  type Matrix3,
+  type PartInstance,
+  type PointXZ,
+  type Vec3,
+} from "../core";
+import { multiply } from "../core/geometry";
+
+/** Horizontal grid steps, in LDU. 20 is one stud. */
+export const GRID_STEPS = [20, 10, 5, 1] as const;
+export type GridStep = (typeof GRID_STEPS)[number];
+
+/** The colour parts are placed in until the user picks another: red. */
+const DEFAULT_COLOR = 4;
+
+/** How far "up" and "down" move a part: the height of a plate. */
+const VERTICAL_STEP = 8;
+
+/** Make the selection exactly these parts, add them to it, or flip each one. */
+export type SelectMode = "replace" | "add" | "toggle";
+
+/** A direction to nudge parts in, as the user sees it on screen. */
+export type Nudge = "forward" | "back" | "left" | "right" | "up" | "down";
+
+/**
+ * What the editor needs to know that only the 3D view can tell it: the shape
+ * of parts (it has their geometry) and which way the user is looking.
+ */
+export interface ViewInfo {
+  /** The box around a kind of part, relative to its origin, if it is loaded. */
+  boxOf(part: string): Box | null;
+  /** The direction the camera looks in, on the ground plane. */
+  viewDirection(): PointXZ;
+}
+
+/** What became of a model file when it was opened. */
+export interface LoadReport {
+  readonly name: string;
+  readonly parts: number;
+  /** References to sub-models that were merged into the one flat model. */
+  readonly mergedSubmodels: number;
+  /** Lines inside sub-models that could not be kept. */
+  readonly droppedLines: number;
+  /** Parts the library does not have; they are kept in the model but cannot be shown. */
+  readonly unknownParts: number;
+}
+
+/**
+ * What the panels work with: the document, reactive views of it, the state
+ * that belongs to the interface rather than to the model, and every action
+ * the user can take. Buttons, keys and the 3D view all go through here.
+ */
+export interface Editor {
+  readonly document: EditorDocument;
+  /** The parts library: where its files are, and the colour table. */
+  readonly library: Library;
+
+  /** Reactive views of the document. */
+  readonly parts: Accessor<readonly PartInstance[]>;
+  readonly selection: Accessor<ReadonlySet<string>>;
+  /** Parts that are in the model but not shown. */
+  readonly hidden: Accessor<ReadonlySet<string>>;
+  readonly partCount: Accessor<number>;
+  readonly selectionCount: Accessor<number>;
+  readonly canUndo: Accessor<boolean>;
+  readonly canRedo: Accessor<boolean>;
+  /** The model's file name. */
+  readonly modelName: Accessor<string>;
+  /** Whether the model has changes that are not in its file. */
+  readonly modified: Accessor<boolean>;
+
+  /** Interface state: not saved with the model, not undoable. */
+  readonly gridStep: Accessor<GridStep>;
+  setGridStep(step: GridStep): void;
+  /**
+   * The part chosen in the catalog. While there is one, the 3D view is
+   * placing it: it follows the cursor and every click drops a copy.
+   */
+  readonly pickedPart: Accessor<CatalogPart | null>;
+  pickPart(part: CatalogPart | null): void;
+  /** The colour new parts are placed in: an LDraw colour code. */
+  readonly currentColor: Accessor<number>;
+  setCurrentColor(code: number): void;
+  /**
+   * Choosing a colour in the palette: it becomes the colour for new parts,
+   * and the selected parts, if any, are painted with it.
+   */
+  paint(code: number): void;
+  /** How the part being placed is turned. */
+  readonly placementRotation: Accessor<Matrix3>;
+  /** What is drawing the 3D view, e.g. "WebGPU"; empty until it has started. */
+  readonly renderer: Accessor<string>;
+  setRenderer(name: string): void;
+  /** The latest thing worth telling the user; empty when there is nothing. */
+  readonly message: Accessor<string>;
+  setMessage(message: string): void;
+
+  /** The parts catalog, once it has loaded; null until then, or if it cannot be. */
+  readonly catalog: Accessor<Catalog | null>;
+  /** What a part is called, e.g. "Brick 2 x 4"; empty if the catalog does not say. */
+  describePart(part: string): string;
+
+  /** Lets the 3D view answer questions about shapes and the camera. Returns a disconnect. */
+  connectView(view: ViewInfo): () => void;
+
+  /** Starts an empty model. */
+  newModel(): void;
+  /**
+   * Replaces the model with one read from the text of an LDraw file.
+   * Parts the library has renamed are brought up to date on the way.
+   */
+  loadModel(name: string, text: string): Promise<LoadReport>;
+  /** The same, for a model the editor itself wrote: nothing to look up, nothing to report. */
+  restoreModel(name: string, text: string, saved: boolean): void;
+  /** The model as the text of an LDraw file. */
+  modelText(): string;
+  /** Records that the model is now in a file of this name. */
+  markSaved(name: string): void;
+
+  /** Adds the picked part to the model at a position (LDU). */
+  placeAt(position: Vec3): void;
+  /** Changes the selection: what was clicked or enclosed in the 3D view. */
+  select(ids: readonly string[], mode: SelectMode): void;
+  selectAll(): void;
+  /** Moves the selected parts by an amount (LDU). */
+  moveBy(delta: Vec3): void;
+  /** Moves the selected parts one grid step, in a direction as seen on screen. */
+  nudge(direction: Nudge): void;
+  /**
+   * Turns the selected parts a quarter turn about the vertical axis, or the
+   * part being placed if there is one: to the left (1), which is
+   * anticlockwise seen from above, or to the right (-1).
+   */
+  turn(direction: 1 | -1): void;
+  /** Tips them a quarter turn away from the viewer (1) or towards them (-1). */
+  tip(direction: 1 | -1): void;
+  /** Copies the selected parts one step to the side and selects the copies. */
+  duplicate(): void;
+  deleteSelection(): void;
+  /** Moves the one selected part to an exact position (LDU). Does nothing unless exactly one is selected. */
+  setPosition(position: Vec3): void;
+  /** Gives the one selected part an exact orientation, leaving its origin where it is. */
+  setRotation(rotation: Matrix3): void;
+  /** Hides or shows parts in the 3D view. Not part of the model, and not undoable. */
+  setHidden(ids: readonly string[], hidden: boolean): void;
+  showAll(): void;
+  undo(): void;
+  redo(): void;
+  /** Escape: stops placing, or failing that clears the selection. */
+  cancel(): void;
+}
+
+/**
+ * Wraps a document in signals and actions. The document stays the source of
+ * truth: the signals are refreshed from it whenever it reports a change.
+ *
+ * Call inside a component or a reactive root, which owns the subscription.
+ */
+export function createEditor(document: EditorDocument, library: Library): Editor {
+  const [parts, setParts] = createSignal(document.parts);
+  const [selection, setSelection] = createSignal(document.selection);
+  const [hidden, setHidden] = createSignal(document.hidden);
+  const [catalog, setCatalog] = createSignal<Catalog | null>(null);
+  const [partCount, setPartCount] = createSignal(document.parts.length);
+  const [selectionCount, setSelectionCount] = createSignal(document.selection.size);
+  const [canUndo, setCanUndo] = createSignal(document.canUndo);
+  const [canRedo, setCanRedo] = createSignal(document.canRedo);
+  const [modelName, setModelName] = createSignal(document.name);
+  const [modified, setModified] = createSignal(document.isModified);
+  const [gridStep, setGridStep] = createSignal<GridStep>(20);
+  const [pickedPart, setPickedPart] = createSignal<CatalogPart | null>(null);
+  const [currentColor, setCurrentColor] = createSignal(DEFAULT_COLOR);
+  const [placementRotation, setPlacementRotation] = createSignal<Matrix3>(IDENTITY_ROTATION);
+  const [renderer, setRenderer] = createSignal("");
+  const [message, setMessage] = createSignal("");
+
+  // Plain copies of the interface state the actions below read. A signal's
+  // value lags behind a write until the next flush, and one action can follow
+  // another within the same event.
+  const now = {
+    picked: null as CatalogPart | null,
+    color: DEFAULT_COLOR,
+    rotation: IDENTITY_ROTATION as Matrix3,
+    step: 20 as GridStep,
+  };
+  let view: ViewInfo | null = null;
+
+  // The catalog is fetched once for everybody; this only waits for it.
+  let descriptions = new Map<string, string>();
+  library.loadCatalog().then(
+    (loaded) => {
+      descriptions = new Map(loaded.parts.map((part) => [part.id, part.description]));
+      setCatalog(loaded);
+    },
+    () => {},
+  );
+
+  const refresh = () => {
+    setParts(document.parts);
+    setSelection(document.selection);
+    setHidden(document.hidden);
+    setPartCount(document.parts.length);
+    setSelectionCount(document.selection.size);
+    setCanUndo(document.canUndo);
+    setCanRedo(document.canRedo);
+    setModelName(document.name);
+    setModified(document.isModified);
+  };
+  onSettled(() => {
+    // Catch up on anything that changed before the subscription started.
+    refresh();
+    return document.subscribe(refresh);
+  });
+
+  const selected = (): PartInstance[] => document.parts.filter((part) => document.selection.has(part.id));
+  // Before the 3D view is up, assume the model is seen from the front.
+  const axes = () => viewAxes(view?.viewDirection() ?? { x: 0, z: 1 });
+  const boxOf = (part: string) => view?.boxOf(part) ?? null;
+
+  const setRotation = (rotation: Matrix3) => {
+    now.rotation = rotation;
+    setPlacementRotation(rotation);
+  };
+
+  /** Turns the part being placed, or else the selection. */
+  const rotate = (axis: Axis, turns: number) => {
+    const turn = quarterTurns(axis, turns);
+    if (now.picked) return setRotation(multiply(turn, now.rotation));
+    document.updateParts(rotateChanges(selected(), turn, boxOf));
+  };
+
+  const moveBy = (delta: Vec3) => document.updateParts(moveChanges(selected(), delta));
+
+  /** Changes the one selected part; with none or several selected there is no "the part". */
+  const updateOnly = (change: { position?: Vec3; rotation?: Matrix3 }) => {
+    const chosen = selected();
+    if (chosen.length === 1) document.updateParts(new Map([[chosen[0]!.id, change]]));
+  };
+
+  return {
+    document,
+    library,
+    parts,
+    selection,
+    hidden,
+    catalog,
+    describePart: (part) => {
+      // Reading the signal is what makes callers update when the catalog arrives.
+      catalog();
+      return descriptions.get(part) ?? "";
+    },
+    partCount,
+    selectionCount,
+    canUndo,
+    canRedo,
+    modelName,
+    modified,
+
+    newModel: () =>
+      document.replace({ name: UNTITLED, preamble: ["0 Untitled", `0 Name: ${UNTITLED}`], parts: [] }),
+    loadModel: async (name, text) => {
+      const parsed = parseModel(text, name);
+      // Without the catalog the model still opens; renamed parts just stay as written.
+      const catalog = await library.loadCatalog().catch(() => null);
+      const parts = catalog ? resolveAliases(parsed.parts, catalog.aliases) : parsed.parts;
+      const known = catalog ? new Set(catalog.parts.map((part) => part.id)) : null;
+      document.replace({ name: parsed.name, preamble: parsed.preamble, parts });
+      return {
+        name: parsed.name,
+        parts: parts.length,
+        mergedSubmodels: parsed.mergedSubmodels,
+        droppedLines: parsed.droppedLines,
+        unknownParts: known ? parts.filter((part) => !known.has(part.part)).length : 0,
+      };
+    },
+    restoreModel: (name, text, saved) => {
+      const parsed = parseModel(text, name);
+      document.replace({ name, preamble: parsed.preamble, parts: parsed.parts, saved });
+    },
+    modelText: () => serializeModel(document),
+    markSaved: (name) => document.markSaved(name),
+
+    gridStep,
+    setGridStep: (step) => {
+      now.step = step;
+      setGridStep(step);
+    },
+    pickedPart,
+    pickPart: (part) => {
+      now.picked = part;
+      setPickedPart(part);
+      // A newly picked part starts the right way up.
+      setRotation(IDENTITY_ROTATION);
+    },
+    currentColor,
+    setCurrentColor: (code) => {
+      now.color = code;
+      setCurrentColor(code);
+    },
+    paint: (code) => {
+      now.color = code;
+      setCurrentColor(code);
+      document.updateParts(new Map(selected().map((part) => [part.id, { color: code }])));
+    },
+    placementRotation,
+    renderer,
+    setRenderer: (next) => void setRenderer(next),
+    message,
+    setMessage: (next) => void setMessage(next),
+
+    connectView: (info) => {
+      view = info;
+      return () => {
+        if (view === info) view = null;
+      };
+    },
+
+    placeAt: (position) => {
+      if (!now.picked) return;
+      document.addPart({ part: now.picked.id, color: now.color, position, rotation: now.rotation });
+    },
+    select: (ids, mode) => {
+      if (mode === "replace") return document.setSelection(ids);
+      const next = new Set(document.selection);
+      for (const id of ids) {
+        if (mode === "toggle" && next.has(id)) next.delete(id);
+        else next.add(id);
+      }
+      document.setSelection(next);
+    },
+    selectAll: () => document.setSelection(document.parts.map((part) => part.id)),
+    moveBy,
+    nudge: (direction) => {
+      if (direction === "up") return moveBy([0, -VERTICAL_STEP, 0]);
+      if (direction === "down") return moveBy([0, VERTICAL_STEP, 0]);
+      const { forward, right } = axes();
+      const along = direction === "forward" || direction === "back" ? forward : right;
+      const sign = direction === "forward" || direction === "right" ? 1 : -1;
+      moveBy([along.x * sign * now.step, 0, along.z * sign * now.step]);
+    },
+    // LDraw's Y axis points down, so a positive turn about it is clockwise from above.
+    turn: (direction) => rotate("y", -direction),
+    tip: (direction) => {
+      // About the axis that runs across the screen: X or Z, whichever the
+      // viewer's right is closest to.
+      const { right } = axes();
+      rotate(right.x !== 0 ? "x" : "z", direction * (right.x + right.z));
+    },
+    duplicate: () => {
+      const originals = selected();
+      if (originals.length === 0) return;
+      const { right } = axes();
+      const copies = copiesOf(originals, [right.x * now.step, 0, right.z * now.step]);
+      document.edit(() => {
+        document.setSelection(copies.map((copy) => document.addPart(copy).id));
+      });
+    },
+    deleteSelection: () => document.removeParts(document.selection),
+    setPosition: (position) => updateOnly({ position }),
+    setRotation: (rotation) => updateOnly({ rotation }),
+    setHidden: (ids, hide) => document.setHidden(ids, hide),
+    showAll: () => document.showAll(),
+    undo: () => void document.undo(),
+    redo: () => void document.redo(),
+    cancel: () => {
+      if (now.picked) {
+        now.picked = null;
+        setPickedPart(null);
+      } else {
+        document.clearSelection();
+      }
+    },
+  };
+}
+
+/** Provided once by the app shell; every panel reads the editor from here. */
+export const EditorContext = createContext<Editor>();

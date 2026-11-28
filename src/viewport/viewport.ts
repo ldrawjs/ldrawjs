@@ -1,0 +1,863 @@
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { LineSegments2 } from "three/addons/lines/webgpu/LineSegments2.js";
+import {
+  Box3,
+  Color,
+  DirectionalLight,
+  GridHelper,
+  Group,
+  HemisphereLight,
+  Mesh,
+  MOUSE,
+  PerspectiveCamera,
+  Plane,
+  Raycaster,
+  Scene,
+  Sphere,
+  Vector2,
+  Vector3,
+  WebGPURenderer,
+  type Object3D,
+} from "three/webgpu";
+
+import {
+  ORIGIN,
+  placedBox,
+  relativeBox,
+  unionBoxes,
+  type Box,
+  type EditorDocument,
+  type Library,
+  type Matrix3,
+  type PartInstance,
+  type PointXZ,
+  type Vec3,
+} from "../core";
+import { fromScenePosition, LDU, STUD, toSceneMatrix } from "./ldraw-space";
+import { MaterialLibrary, type Look } from "./materials";
+import { PartCache, type PartPrimitive, type PartTemplate } from "./part-cache";
+import { besideFace, restingY, snapToGrid, supportPoints } from "./placement";
+
+/** A part the user is about to place: it follows the cursor until dropped. */
+export interface PlacementRequest {
+  readonly part: string;
+  readonly color: number;
+  readonly rotation: Matrix3;
+}
+
+/**
+ * What a click or a dragged rectangle means for the selection:
+ * make it exactly these parts, add them, or flip each one.
+ */
+export type SelectMode = "replace" | "add" | "toggle";
+
+export interface ViewportOptions {
+  readonly canvas: HTMLCanvasElement;
+  readonly document: EditorDocument;
+  readonly library: Library;
+  /** Told about problems worth showing the user, such as a part that failed to load. */
+  readonly onError?: (message: string) => void;
+  /** Draw with WebGL 2 even where WebGPU is available. */
+  readonly forceWebGL?: boolean;
+
+  // The viewport reports what the user did; it never changes the document itself.
+
+  /** Parts were clicked or enclosed in a dragged rectangle. Empty for a click on nothing. */
+  readonly onSelect?: (ids: readonly string[], mode: SelectMode) => void;
+  /** The user clicked to drop the part being placed, at this position (LDU). */
+  readonly onPlace?: (position: Vec3) => void;
+  /** The user dragged the selected parts by this much (LDU). */
+  readonly onMove?: (delta: Vec3) => void;
+}
+
+/** Which graphics API ended up drawing the scene. */
+export type Backend = "WebGPU" | "WebGL 2";
+
+/** A part of the document as it exists in the scene. */
+interface Placed {
+  instance: PartInstance;
+  selected: boolean;
+  readonly group: Group;
+}
+
+/** The part following the cursor. */
+interface Placement {
+  readonly request: PlacementRequest;
+  readonly ghost: Group;
+  /** The box around the part as it will be placed; known once its file has loaded. */
+  box: Box | null;
+  /** Where a click would drop the part; null while the cursor is off the model. */
+  position: Vec3 | null;
+}
+
+/** What the left button is in the middle of doing. */
+type Gesture =
+  | {
+      /** Pressed, not yet moved far enough to be a drag. */
+      readonly kind: "press";
+      readonly x: number;
+      readonly y: number;
+      /** What was under the cursor. */
+      readonly partId: string | null;
+      /** Where on that part, in LDU. */
+      readonly point: Vec3 | null;
+    }
+  | {
+      /** Dragging a rectangle over empty space. */
+      readonly kind: "marquee";
+      readonly x: number;
+      readonly y: number;
+      readonly box: HTMLDivElement;
+    }
+  | {
+      /** Dragging the selected parts. */
+      readonly kind: "move";
+      readonly ids: ReadonlySet<string>;
+      /** The part the user took hold of, and where it started. */
+      readonly start: Vec3;
+      /** The box around everything being dragged, relative to `start`. */
+      readonly box: Box;
+      /** The point of that box under the cursor, relative to `start`. */
+      readonly grab: PointXZ;
+      /** Everything a dragged part can land on: all surfaces but its own. */
+      readonly surfaces: Mesh[];
+      delta: Vec3;
+    };
+
+/** The floor grid spans this many studs in each direction. */
+const GRID_STUDS = 64;
+/** Where the camera sits relative to what it looks at: in front, to the right, above. */
+const VIEW_DIRECTION = new Vector3(0.62, 0.55, 1).normalize();
+/** A press and release closer together than this, in pixels, is a click, not a drag. */
+const CLICK_SLOP = 5;
+const GROUND = new Plane(new Vector3(0, 1, 0), 0);
+const DOWN = new Vector3(0, -1, 0);
+
+function round(value: number): number {
+  return Math.round(value * 1000) / 1000 + 0;
+}
+
+/** A part's box in LDraw terms: LDU, with -Y up, so the top is `min[1]`. */
+function boxOf(template: PartTemplate): Box {
+  const { min, max } = template.bounds;
+  return {
+    min: [round(min.x / LDU), round(-max.y / LDU), round(-max.z / LDU)],
+    max: [round(max.x / LDU), round(-min.y / LDU), round(-min.z / LDU)],
+  };
+}
+
+/**
+ * The 3D view of the model. Owns the canvas: its size, when it is redrawn and
+ * everything drawn in it. It follows the document and reports what the user
+ * does in it; it never changes the document itself.
+ *
+ * The mouse works as in other brick editors: the left button selects and
+ * drags parts, the right button turns the camera, the middle button (or
+ * Shift with the right) slides it, and the wheel zooms. Alt with the left
+ * button also turns the camera, for trackpads.
+ *
+ * The scene is redrawn only when something changed (the model, the camera,
+ * the size, something being dragged), not on every frame.
+ */
+export class Viewport {
+  /** Sets up the renderer, which has to wait for the graphics device. */
+  static async create(options: ViewportOptions): Promise<Viewport> {
+    // Without WebGPU the renderer falls back to WebGL 2 by itself.
+    const renderer = new WebGPURenderer({
+      canvas: options.canvas,
+      antialias: true,
+      forceWebGL: options.forceWebGL ?? false,
+    });
+    await renderer.init();
+    return new Viewport(options, renderer);
+  }
+
+  readonly backend: Backend;
+
+  readonly #canvas: HTMLCanvasElement;
+  readonly #document: EditorDocument;
+  readonly #onError: (message: string) => void;
+  readonly #onSelect: (ids: readonly string[], mode: SelectMode) => void;
+  readonly #onPlace: (position: Vec3) => void;
+  readonly #onMove: (delta: Vec3) => void;
+  readonly #renderer: WebGPURenderer;
+  readonly #scene = new Scene();
+  readonly #camera = new PerspectiveCamera(35, 1, 0.001, 10);
+  readonly #controls: OrbitControls;
+  readonly #materials: MaterialLibrary;
+  readonly #parts: PartCache;
+  readonly #placed = new Map<string, Placed>();
+  /** The box around each kind of part seen so far, by part id. */
+  readonly #boxes = new Map<string, Box>();
+  readonly #raycaster = new Raycaster();
+  readonly #resizeObserver: ResizeObserver;
+  readonly #colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
+  readonly #unsubscribe: () => void;
+
+  /** Everything that can be seen: the model and the floor grid. */
+  readonly #extent = new Sphere();
+
+  #grid: GridHelper | undefined;
+  #frame = 0;
+  #loading = 0;
+  /** Set when a whole model arrives at once and should be brought into view. */
+  #frameWhenLoaded: boolean;
+  /** Which model the scene is showing; see `EditorDocument.generation`. */
+  #generation: number;
+  #disposed = false;
+
+  #placement: Placement | null = null;
+  #gridStep = 20;
+  /** The surfaces a click can land on; rebuilt when the model changes. */
+  #pickables: Mesh[] | null = null;
+  #gesture: Gesture | null = null;
+  /** The last place the cursor was seen, to re-aim when what is being placed changes. */
+  #lastPointer: PointerEvent | null = null;
+
+  private constructor(options: ViewportOptions, renderer: WebGPURenderer) {
+    this.#canvas = options.canvas;
+    this.#document = options.document;
+    this.#onError = options.onError ?? (() => {});
+    this.#onSelect = options.onSelect ?? (() => {});
+    this.#onPlace = options.onPlace ?? (() => {});
+    this.#onMove = options.onMove ?? (() => {});
+    this.#renderer = renderer;
+    this.backend = "isWebGPUBackend" in renderer.backend ? "WebGPU" : "WebGL 2";
+    this.#materials = new MaterialLibrary(options.library.colors);
+    this.#parts = new PartCache(options.library.fetchPart);
+
+    this.#scene.add(new HemisphereLight(0xffffff, 0x9a9a9a, 1.9));
+    const key = new DirectionalLight(0xffffff, 2.2);
+    key.position.set(-0.6, 1, 0.8);
+    const fill = new DirectionalLight(0xffffff, 0.7);
+    fill.position.set(0.8, 0.3, -0.5);
+    this.#scene.add(key, fill);
+
+    // Decides, before the camera controls see the press, whether this one is theirs.
+    this.#canvas.addEventListener("pointerdown", this.#routePress, { capture: true });
+    this.#controls = new OrbitControls(this.#camera, this.#canvas);
+    this.#controls.zoomToCursor = true;
+    this.#controls.mouseButtons = { LEFT: null, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.ROTATE };
+    this.#controls.addEventListener("change", this.#requestRender);
+
+    this.#canvas.addEventListener("pointerdown", this.#onPointerDown);
+    this.#canvas.addEventListener("pointermove", this.#onPointerMove);
+    this.#canvas.addEventListener("pointerup", this.#onPointerUp);
+    this.#canvas.addEventListener("pointercancel", this.#cancelGesture);
+    this.#canvas.addEventListener("pointerleave", this.#onPointerLeave);
+    window.addEventListener("keydown", this.#onKeyDown);
+
+    this.#applyTheme();
+    this.#colorScheme.addEventListener("change", this.#applyTheme);
+
+    this.#resizeObserver = new ResizeObserver(this.#resize);
+    this.#resizeObserver.observe(this.#canvas);
+    this.#resize();
+
+    this.#frameWhenLoaded = this.#document.parts.length > 0;
+    this.#generation = this.#document.generation;
+    this.frameAll();
+    this.#unsubscribe = this.#document.subscribe(this.#sync);
+    this.#sync();
+  }
+
+  /** Moves the camera so that the whole model is in view. */
+  frameAll(): void {
+    const bounds = this.#modelBounds();
+    const centre = new Vector3();
+    // With nothing to look at yet, show a generous patch of the floor.
+    let radius = 10 * STUD;
+    if (!bounds.isEmpty()) {
+      bounds.getCenter(centre);
+      radius = Math.max(bounds.getSize(new Vector3()).length() / 2, 2 * STUD);
+    }
+    const halfAngle = (Math.min(this.#camera.fov, this.#camera.fov * this.#camera.aspect) * Math.PI) / 360;
+    // Leave room around the model: it is something to build on, not a portrait.
+    const distance = (radius / Math.sin(halfAngle)) * 1.6;
+
+    this.#controls.target.copy(centre);
+    this.#camera.position.copy(centre).addScaledVector(VIEW_DIRECTION, distance);
+    this.#controls.update();
+    this.#requestRender();
+  }
+
+  /**
+   * Starts placing a part: a see-through copy follows the cursor, and a
+   * click reports where to drop it. `null` stops placing.
+   */
+  setPlacement(request: PlacementRequest | null): void {
+    if (this.#placement) this.#scene.remove(this.#placement.ghost);
+    this.#placement = null;
+    this.#canvas.style.cursor = request ? "crosshair" : "";
+    this.#requestRender();
+    if (!request) return;
+
+    const ghost = new Group();
+    ghost.matrixAutoUpdate = false;
+    ghost.visible = false;
+    this.#scene.add(ghost);
+    const placement: Placement = { request, ghost, box: null, position: null };
+    this.#placement = placement;
+
+    this.#parts.get(request.part).then(
+      (template) => {
+        if (this.#disposed || this.#placement !== placement) return;
+        ghost.add(this.#build(template, request.color, "ghost"));
+        const box = boxOf(template);
+        this.#boxes.set(request.part, box);
+        placement.box = placedBox(box, ORIGIN, request.rotation);
+        // Show it where the cursor already is, without waiting for it to move.
+        if (this.#lastPointer) this.#aimPlacement(this.#lastPointer);
+      },
+      (error: unknown) => {
+        console.error(error);
+        this.#onError(`Could not load part ${request.part}`);
+      },
+    );
+  }
+
+  /** The horizontal distance, in LDU, that parts snap to. */
+  setGridStep(step: number): void {
+    this.#gridStep = step;
+  }
+
+  /**
+   * The box around a kind of part, relative to its origin (LDU), or null if
+   * that part's file has not been loaded.
+   */
+  boxOf(part: string): Box | null {
+    return this.#boxes.get(part) ?? null;
+  }
+
+  /** The direction the camera looks in, on the ground plane (LDraw X and Z). */
+  viewDirection(): PointXZ {
+    const direction = this.#camera.getWorldDirection(new Vector3());
+    return { x: direction.x, z: -direction.z };
+  }
+
+  /** The three.js objects, for poking at from the browser console while developing. */
+  get debug(): { scene: Scene; camera: PerspectiveCamera; renderer: WebGPURenderer; render: () => void } {
+    return { scene: this.#scene, camera: this.#camera, renderer: this.#renderer, render: this.#requestRender };
+  }
+
+  dispose(): void {
+    this.#cancelGesture();
+    this.#disposed = true;
+    cancelAnimationFrame(this.#frame);
+    this.#unsubscribe();
+    this.#resizeObserver.disconnect();
+    this.#colorScheme.removeEventListener("change", this.#applyTheme);
+    this.#canvas.removeEventListener("pointerdown", this.#routePress, { capture: true });
+    this.#canvas.removeEventListener("pointerdown", this.#onPointerDown);
+    this.#canvas.removeEventListener("pointermove", this.#onPointerMove);
+    this.#canvas.removeEventListener("pointerup", this.#onPointerUp);
+    this.#canvas.removeEventListener("pointercancel", this.#cancelGesture);
+    this.#canvas.removeEventListener("pointerleave", this.#onPointerLeave);
+    window.removeEventListener("keydown", this.#onKeyDown);
+    this.#canvas.style.cursor = "";
+    this.#controls.dispose();
+    this.#grid?.dispose();
+    this.#parts.dispose();
+    this.#materials.dispose();
+    this.#renderer.dispose();
+  }
+
+  // ---- Following the document ---------------------------------------------
+
+  /** Brings the scene in line with the document. */
+  readonly #sync = (): void => {
+    if (this.#document.generation !== this.#generation) {
+      // A different model: whatever was being dragged is gone, and the camera
+      // should find the new one once its parts have loaded.
+      this.#generation = this.#document.generation;
+      this.#cancelGesture();
+      this.#frameWhenLoaded = this.#document.parts.length > 0;
+      if (!this.#frameWhenLoaded) queueMicrotask(() => this.frameAll());
+    }
+    const current = new Set<string>();
+    for (const instance of this.#document.parts) {
+      current.add(instance.id);
+      const placed = this.#placed.get(instance.id);
+      if (!placed) {
+        this.#add(instance);
+      } else if (placed.instance !== instance) {
+        this.#update(placed, instance);
+      }
+    }
+    for (const [id, placed] of this.#placed) {
+      if (!current.has(id)) {
+        this.#scene.remove(placed.group);
+        this.#placed.delete(id);
+        this.#pickables = null;
+      }
+    }
+    for (const placed of this.#placed.values()) {
+      const selected = this.#document.selection.has(placed.instance.id);
+      if (placed.selected !== selected) {
+        placed.selected = selected;
+        this.#restyle(placed);
+      }
+      const visible = !this.#document.hidden.has(placed.instance.id);
+      if (placed.group.visible !== visible) {
+        placed.group.visible = visible;
+        // A hidden part cannot be clicked, landed on or dragged a rectangle over.
+        this.#pickables = null;
+      }
+    }
+    this.#updateExtent();
+    this.#requestRender();
+  };
+
+  #add(instance: PartInstance): void {
+    const group = new Group();
+    group.matrixAutoUpdate = false;
+    const placed: Placed = { instance, group, selected: this.#document.selection.has(instance.id) };
+    this.#place(placed);
+    this.#scene.add(group);
+    this.#placed.set(instance.id, placed);
+    this.#fill(placed);
+  }
+
+  #update(placed: Placed, instance: PartInstance): void {
+    const looksDifferent =
+      placed.instance.part !== instance.part || placed.instance.color !== instance.color;
+    placed.instance = instance;
+    this.#place(placed);
+    if (looksDifferent) this.#fill(placed);
+  }
+
+  /** Puts a placed part where its instance says, or `offset` away from there. */
+  #place(placed: Placed, offset: Vec3 = ORIGIN): void {
+    const [x, y, z] = placed.instance.position;
+    placed.group.matrix.fromArray(
+      toSceneMatrix([x + offset[0], y + offset[1], z + offset[2]], placed.instance.rotation),
+    );
+    placed.group.matrixWorldNeedsUpdate = true;
+  }
+
+  /** Loads the part's geometry, if needed, and puts it in the placed group. */
+  #fill(placed: Placed): void {
+    const instance = placed.instance;
+    this.#loading++;
+    this.#parts
+      .get(instance.part)
+      .then((template) => {
+        this.#boxes.set(instance.part, boxOf(template));
+        // The part may have been removed or changed while its file was loading.
+        if (this.#disposed || this.#placed.get(instance.id) !== placed || placed.instance !== instance) {
+          return;
+        }
+        const body = this.#build(template, instance.color, placed.selected ? "selected" : "normal");
+        for (const child of body.children) child.userData.partId = instance.id;
+        placed.group.clear();
+        placed.group.add(body);
+        this.#pickables = null;
+      })
+      .catch((error: unknown) => {
+        console.error(error);
+        this.#onError(`Could not load part ${instance.part}`);
+      })
+      .finally(() => {
+        this.#loading--;
+        if (this.#disposed) return;
+        this.#updateExtent();
+        if (this.#loading === 0 && this.#frameWhenLoaded) {
+          this.#frameWhenLoaded = false;
+          this.frameAll();
+        }
+        this.#requestRender();
+      });
+  }
+
+  /** The drawable objects of one part, in one colour and look. */
+  #build(template: PartTemplate, color: number, look: Look): Group {
+    const body = new Group();
+    body.scale.setScalar(template.scale);
+    for (const primitive of template.primitives) {
+      const object =
+        primitive.kind === "edges"
+          ? new LineSegments2(primitive.geometry, this.#materials.edge(primitive.slot, color, look))
+          : new Mesh(primitive.geometry, this.#materials.surface(primitive.slot, color, look));
+      object.userData.primitive = primitive;
+      body.add(object);
+    }
+    return body;
+  }
+
+  /** Swaps a placed part's materials to match whether it is selected. */
+  #restyle(placed: Placed): void {
+    const look: Look = placed.selected ? "selected" : "normal";
+    const color = placed.instance.color;
+    placed.group.traverse((object) => {
+      const primitive = object.userData.primitive as PartPrimitive | undefined;
+      if (!primitive) return;
+      if (primitive.kind === "edges") {
+        (object as LineSegments2).material = this.#materials.edge(primitive.slot, color, look);
+      } else {
+        (object as Mesh).material = this.#materials.surface(primitive.slot, color, look);
+      }
+    });
+  }
+
+  /** The box around every part of the model; empty when there are none. */
+  #modelBounds(): Box3 {
+    const bounds = new Box3();
+    for (const placed of this.#placed.values()) bounds.expandByObject(placed.group);
+    return bounds;
+  }
+
+  /** Recomputes what the camera's depth range has to cover. */
+  #updateExtent(): void {
+    const half = (GRID_STUDS * STUD) / 2;
+    const bounds = this.#modelBounds();
+    bounds.expandByPoint(new Vector3(-half, 0, -half)).expandByPoint(new Vector3(half, 0, half));
+    bounds.getBoundingSphere(this.#extent);
+  }
+
+  // ---- What the user does with the pointer --------------------------------
+
+  /** Alt turns the left button into a camera button, for one press. */
+  readonly #routePress = (event: PointerEvent): void => {
+    this.#controls.mouseButtons.LEFT = event.altKey ? MOUSE.ROTATE : null;
+  };
+
+  readonly #onPointerDown = (event: PointerEvent): void => {
+    // A finger drags the camera; only a mouse or a pen selects and drags parts.
+    if (event.button !== 0 || event.altKey) return;
+    this.#canvas.setPointerCapture(event.pointerId);
+    let partId: string | null = null;
+    let point: Vec3 | null = null;
+    if (!this.#placement && event.pointerType !== "touch") {
+      this.#aim(event);
+      const hit = this.#raycaster.intersectObjects(this.#surfaces(), false)[0];
+      if (hit) {
+        partId = hit.object.userData.partId as string;
+        point = fromScenePosition(hit.point.x, hit.point.y, hit.point.z);
+      }
+    }
+    this.#gesture = { kind: "press", x: event.clientX, y: event.clientY, partId, point };
+  };
+
+  readonly #onPointerMove = (event: PointerEvent): void => {
+    this.#lastPointer = event;
+    const gesture = this.#gesture;
+    if (!gesture) {
+      // With a button down the user is moving the camera, not aiming a part.
+      if (event.buttons === 0) this.#aimPlacement(event);
+      return;
+    }
+    if (gesture.kind === "press") {
+      const moved = Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y);
+      if (moved <= CLICK_SLOP || this.#placement || event.pointerType === "touch") return;
+      if (gesture.partId && gesture.point) this.#beginMove(gesture.partId, gesture.point, event);
+      else this.#beginMarquee(gesture.x, gesture.y);
+    }
+    if (this.#gesture?.kind === "move") this.#dragMove(this.#gesture, event);
+    else if (this.#gesture?.kind === "marquee") this.#dragMarquee(this.#gesture, event);
+  };
+
+  readonly #onPointerUp = (event: PointerEvent): void => {
+    const gesture = this.#gesture;
+    this.#gesture = null;
+    if (event.button !== 0 || !gesture) return;
+
+    if (gesture.kind === "press") {
+      if (this.#placement) {
+        // Aim again: on a touch screen there was no hover before the tap.
+        this.#aimPlacement(event);
+        if (this.#placement.position) this.#onPlace(this.#placement.position);
+      } else {
+        this.#onSelect(gesture.partId ? [gesture.partId] : [], event.shiftKey ? "toggle" : "replace");
+      }
+    } else if (gesture.kind === "marquee") {
+      const ids = this.#partsInside(gesture.box.getBoundingClientRect());
+      gesture.box.remove();
+      this.#onSelect(ids, event.shiftKey ? "add" : "replace");
+    } else {
+      const moved = gesture.delta.some((value) => value !== 0);
+      // The document puts the parts in their new place; until then, and if
+      // nothing moved, put the scene back as the document has it.
+      for (const id of gesture.ids) {
+        const placed = this.#placed.get(id);
+        if (placed) this.#place(placed);
+      }
+      this.#pickables = null;
+      if (moved) this.#onMove(gesture.delta);
+      this.#requestRender();
+    }
+  };
+
+  readonly #onPointerLeave = (event: PointerEvent): void => {
+    this.#lastPointer = null;
+    if (event.buttons !== 0 || !this.#placement) return;
+    this.#placement.position = null;
+    this.#placement.ghost.visible = false;
+    this.#requestRender();
+  };
+
+  /** Escape abandons a drag in progress. */
+  readonly #onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === "Escape") this.#cancelGesture();
+  };
+
+  /** Drops whatever the left button was doing and undoes its preview. */
+  readonly #cancelGesture = (): void => {
+    const gesture = this.#gesture;
+    this.#gesture = null;
+    if (gesture?.kind === "marquee") gesture.box.remove();
+    if (gesture?.kind === "move") {
+      for (const id of gesture.ids) {
+        const placed = this.#placed.get(id);
+        if (placed) this.#place(placed);
+      }
+      this.#requestRender();
+    }
+  };
+
+  /** Starts dragging the part under the cursor, along with the rest of the selection. */
+  #beginMove(partId: string, point: Vec3, event: PointerEvent): void {
+    // Dragging a part that is not selected selects it first, as a click would.
+    if (!this.#document.selection.has(partId)) {
+      this.#onSelect([partId], event.shiftKey ? "add" : "replace");
+    }
+    const ids = new Set(this.#document.selection);
+    const held = this.#placed.get(partId);
+    if (!held || !ids.has(partId)) return;
+
+    const boxes: Box[] = [];
+    for (const id of ids) {
+      const instance = this.#placed.get(id)?.instance;
+      const box = instance && this.#boxes.get(instance.part);
+      if (instance && box) boxes.push(placedBox(box, instance.position, instance.rotation));
+    }
+    const around = unionBoxes(boxes);
+    if (!around) return;
+
+    const start = held.instance.position;
+    this.#gesture = {
+      kind: "move",
+      ids,
+      start,
+      box: relativeBox(around, start),
+      grab: { x: point[0] - start[0], z: point[2] - start[2] },
+      surfaces: this.#surfaces().filter((surface) => !ids.has(surface.userData.partId as string)),
+      delta: ORIGIN,
+    };
+  }
+
+  /** Previews the dragged parts where they would land. */
+  #dragMove(gesture: Extract<Gesture, { kind: "move" }>, event: PointerEvent): void {
+    const target = this.#dropPosition(event, gesture.box, gesture.surfaces, gesture.grab);
+    if (!target) return;
+    gesture.delta = [
+      round(target[0] - gesture.start[0]),
+      round(target[1] - gesture.start[1]),
+      round(target[2] - gesture.start[2]),
+    ];
+    for (const id of gesture.ids) {
+      const placed = this.#placed.get(id);
+      if (placed) this.#place(placed, gesture.delta);
+    }
+    this.#requestRender();
+  }
+
+  #beginMarquee(x: number, y: number): void {
+    const box = document.createElement("div");
+    box.className = "viewport-marquee";
+    (this.#canvas.parentElement ?? document.body).append(box);
+    this.#gesture = { kind: "marquee", x, y, box };
+  }
+
+  #dragMarquee(gesture: Extract<Gesture, { kind: "marquee" }>, event: PointerEvent): void {
+    // The rectangle is positioned inside the canvas's parent, which it is clipped to.
+    const frame = (gesture.box.parentElement ?? this.#canvas).getBoundingClientRect();
+    const left = Math.max(frame.left, Math.min(gesture.x, event.clientX));
+    const top = Math.max(frame.top, Math.min(gesture.y, event.clientY));
+    const right = Math.min(frame.right, Math.max(gesture.x, event.clientX));
+    const bottom = Math.min(frame.bottom, Math.max(gesture.y, event.clientY));
+    Object.assign(gesture.box.style, {
+      left: `${left - frame.left}px`,
+      top: `${top - frame.top}px`,
+      width: `${Math.max(0, right - left)}px`,
+      height: `${Math.max(0, bottom - top)}px`,
+    });
+  }
+
+  /** The parts whose outline on screen overlaps a rectangle, given in page coordinates. */
+  #partsInside(area: DOMRect): string[] {
+    const canvas = this.#canvas.getBoundingClientRect();
+    this.#scene.updateMatrixWorld();
+    this.#camera.updateMatrixWorld();
+    const ids: string[] = [];
+    const corner = new Vector3();
+    for (const placed of this.#placed.values()) {
+      if (!placed.group.visible) continue;
+      const bounds = new Box3().expandByObject(placed.group);
+      if (bounds.isEmpty()) continue;
+      let left = Infinity;
+      let top = Infinity;
+      let right = -Infinity;
+      let bottom = -Infinity;
+      for (let i = 0; i < 8; i++) {
+        corner
+          .set(i & 1 ? bounds.max.x : bounds.min.x, i & 2 ? bounds.max.y : bounds.min.y, i & 4 ? bounds.max.z : bounds.min.z)
+          .project(this.#camera);
+        const x = canvas.left + ((corner.x + 1) / 2) * canvas.width;
+        const y = canvas.top + ((1 - corner.y) / 2) * canvas.height;
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+      if (left <= area.right && right >= area.left && top <= area.bottom && bottom >= area.top) {
+        ids.push(placed.instance.id);
+      }
+    }
+    return ids;
+  }
+
+  /** Points the raycaster along the line of sight through the cursor. */
+  #aim(event: PointerEvent): void {
+    const bounds = this.#canvas.getBoundingClientRect();
+    const x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
+    const y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1;
+    this.#scene.updateMatrixWorld();
+    this.#camera.updateMatrixWorld();
+    this.#raycaster.setFromCamera(new Vector2(x, y), this.#camera);
+  }
+
+  /** Every surface of every placed part. Edge lines are not clickable. */
+  #surfaces(): Mesh[] {
+    if (!this.#pickables) {
+      const surfaces: Mesh[] = [];
+      for (const placed of this.#placed.values()) {
+        if (!placed.group.visible) continue;
+        placed.group.traverse((object: Object3D) => {
+          const primitive = object.userData.primitive as PartPrimitive | undefined;
+          if (primitive?.kind === "surface") surfaces.push(object as Mesh);
+        });
+      }
+      this.#pickables = surfaces;
+    }
+    return this.#pickables;
+  }
+
+  /** Moves the part being placed to where the cursor points. */
+  #aimPlacement(event: PointerEvent): void {
+    const placement = this.#placement;
+    if (!placement?.box) return;
+    placement.position = this.#dropPosition(event, placement.box, this.#surfaces());
+    placement.ghost.visible = placement.position !== null;
+    if (placement.position) {
+      placement.ghost.matrix.fromArray(toSceneMatrix(placement.position, placement.request.rotation));
+      placement.ghost.matrixWorldNeedsUpdate = true;
+    }
+    this.#requestRender();
+  }
+
+  /**
+   * Where a box lands if dropped at the cursor: on the grid, on top of
+   * whatever of `surfaces` is under it. `grab` is the point of the box to
+   * keep under the cursor (its middle if not given). Null when the cursor is
+   * not over the floor or the model.
+   */
+  #dropPosition(event: PointerEvent, box: Box, surfaces: Mesh[], grab?: PointXZ): Vec3 | null {
+    this.#aim(event);
+    let cursor: PointXZ | null = null;
+
+    const hit = this.#raycaster.intersectObjects(surfaces, false)[0];
+    if (hit) {
+      const [x, , z] = fromScenePosition(hit.point.x, hit.point.y, hit.point.z);
+      const normal = hit.face
+        ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
+        : new Vector3(0, 1, 0);
+      if (normal.y > 0.5) {
+        // On top of a part.
+        cursor = { x, z };
+      } else if (normal.y > -0.5) {
+        // On the side of a part: stand next to it. LDraw's Z runs the other way.
+        cursor = besideFace({ x, z }, { x: normal.x, z: -normal.z }, box, grab);
+      }
+    }
+    if (!cursor) {
+      const onGround = this.#raycaster.ray.intersectPlane(GROUND, new Vector3());
+      if (!onGround) return null;
+      const [x, , z] = fromScenePosition(onGround.x, onGround.y, onGround.z);
+      cursor = { x, z };
+    }
+    // Looking towards the horizon, the floor under the cursor can be far away.
+    const reach = (GRID_STUDS / 2) * 20;
+    if (Math.abs(cursor.x) > reach || Math.abs(cursor.z) > reach) return null;
+
+    const origin = snapToGrid(cursor, box, this.#gridStep, grab);
+    let height = 0;
+    for (const point of supportPoints(origin, box)) {
+      height = Math.max(height, this.#heightAt(point, surfaces));
+    }
+    return [origin.x, restingY(height, box), origin.z];
+  }
+
+  /** How high `surfaces` reach above a point of the floor, in LDU. */
+  #heightAt(point: PointXZ, surfaces: Mesh[]): number {
+    const top = this.#extent.center.y + this.#extent.radius + STUD;
+    this.#raycaster.set(new Vector3(point.x * LDU, top, -point.z * LDU), DOWN);
+    const hit = this.#raycaster.intersectObjects(surfaces, false)[0];
+    return hit ? Math.max(0, hit.point.y / LDU) : 0;
+  }
+
+  // ---- Drawing -------------------------------------------------------------
+
+  /** Asks for one redraw on the next frame, however many times it is called. */
+  readonly #requestRender = (): void => {
+    if (this.#frame !== 0 || this.#disposed) return;
+    this.#frame = requestAnimationFrame(() => {
+      this.#frame = 0;
+      this.#render();
+    });
+  };
+
+  #render(): void {
+    // Fit the depth range to what is actually there. A tight range is what
+    // lets edge lines sit exactly on their surfaces without flickering.
+    const toTarget = this.#camera.position.distanceTo(this.#controls.target);
+    const toCentre = this.#camera.position.distanceTo(this.#extent.center);
+    const radius = this.#extent.radius;
+    this.#camera.near = Math.max(toCentre - radius, toTarget / 50);
+    this.#camera.far = Math.max(toCentre + radius, this.#camera.near * 2);
+    this.#camera.updateProjectionMatrix();
+    this.#renderer.render(this.#scene, this.#camera);
+  }
+
+  /** Keeps the drawing buffer at the canvas's on-screen size. */
+  readonly #resize = (): void => {
+    const width = Math.max(1, this.#canvas.clientWidth);
+    const height = Math.max(1, this.#canvas.clientHeight);
+    this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.#renderer.setSize(width, height, false);
+    this.#camera.aspect = width / height;
+    this.#camera.updateProjectionMatrix();
+    this.#requestRender();
+  };
+
+  /** Takes the background, grid and highlight colours from the page's stylesheet. */
+  readonly #applyTheme = (): void => {
+    const style = getComputedStyle(this.#canvas);
+    const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+
+    this.#scene.background = new Color(read("--viewport-bg", "#101216"));
+    this.#materials.setHighlight(read("--accent", "#4c8dff"));
+    if (this.#grid) {
+      this.#scene.remove(this.#grid);
+      this.#grid.dispose();
+    }
+    // One cell per stud, with the lines through the origin emphasised.
+    this.#grid = new GridHelper(
+      GRID_STUDS * STUD,
+      GRID_STUDS,
+      read("--viewport-grid-strong", "#4a505c"),
+      read("--viewport-grid", "#2a2e36"),
+    );
+    this.#scene.add(this.#grid);
+    this.#requestRender();
+  };
+}
