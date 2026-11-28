@@ -3,7 +3,7 @@
  * interface can be translated later without hunting through components.
  */
 export const strings = {
-  appName: "Studio",
+  appName: "ldrawjs studio",
 
   toolbar: {
     file: "File",
