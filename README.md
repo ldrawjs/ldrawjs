@@ -53,7 +53,7 @@ the list of what it cannot do yet is further down, and it is not short.
 |---|---|
 | `←` `→` | Turn a quarter turn, the selection or the part being placed. |
 | `↑` `↓` | Tip a quarter turn. |
-| `W` `A` `S` `D` | Move the selection one grid step, as seen on screen. |
+| `W` `A` `S` `D` | Move the selection one grid step, as seen on screen. With nothing selected, slide the floor. |
 | `PageUp` `PageDown` | Move up or down by the height of a plate. |
 | `Ctrl/Cmd + Z`, with `Shift` | Undo, redo. |
 | `Ctrl/Cmd + D` | Duplicate. |
@@ -62,9 +62,11 @@ the list of what it cannot do yet is further down, and it is not short.
 | `Ctrl/Cmd + O`, `Ctrl/Cmd + S` | Open, save. With `Shift`, save as. |
 | `Delete` | Delete the selection. |
 | `Esc` | Stop placing, cancel a drag, or clear the selection. |
+| `F1` | Show the help page, or close it. |
 
 Shortcuts go by where a key is on the keyboard, not by the letter it types,
-so they work the same in any keyboard language.
+so they work the same in any keyboard language. **Help** in the toolbar
+shows all of this inside the app.
 
 ## What it does not do yet
 

@@ -3,6 +3,7 @@ import { createSignal, onSettled, Show, type Component } from "solid-js";
 import { EditorDocument, type Library } from "../core";
 import { startAutosave } from "./autosave";
 import { ContextMenu } from "./components/ContextMenu";
+import { HelpPage } from "./components/HelpPage";
 import { createEditor, EditorContext } from "./editor";
 import { createFileActions, FilesContext } from "./files";
 import { handleKey } from "./keyboard";
@@ -93,6 +94,9 @@ export const App: Component<{ library: Library }> = (props) => {
             </div>
           </div>
           <Show when={menu()}>{(request) => <ContextMenu request={request()} onClose={menus.close} />}</Show>
+          <Show when={editor.helpOpen()}>
+            <HelpPage onClose={() => editor.showHelp(false)} />
+          </Show>
         </FilesContext>
       </MenuContext>
     </EditorContext>

@@ -141,6 +141,9 @@ const GRID_STUDS = 64;
 const VIEW_DIRECTION = new Vector3(0.62, 0.55, 1).normalize();
 /** A press and release closer together than this, in pixels, is a click, not a drag. */
 const CLICK_SLOP = 5;
+/** How far one step of `slide` takes the floor, as a share of the height of what is in view. */
+const SLIDE_STEP = 1 / 16;
+const UP = new Vector3(0, 1, 0);
 const DOWN = new Vector3(0, -1, 0);
 
 function round(value: number): number {
@@ -352,6 +355,27 @@ export class Viewport {
   viewDirection(): PointXZ {
     const direction = this.#camera.getWorldDirection(new Vector3());
     return { x: direction.x, z: -direction.z };
+  }
+
+  /**
+   * Slides the floor across the screen, and the model with it: `right` steps
+   * to the right and `away` steps away from the viewer, negative for the
+   * other way. It is the camera that moves, the opposite way. A step is a
+   * fixed share of what is in view, so it looks the same at any zoom.
+   */
+  slide(right: number, away: number): void {
+    this.#camera.updateMatrixWorld();
+    // The camera's own "right" is level however it is tilted, and "away" is square to it on
+    // the floor: that still means something when looking straight down.
+    const across = new Vector3().setFromMatrixColumn(this.#camera.matrixWorld, 0).setY(0).normalize();
+    const ahead = new Vector3().crossVectors(UP, across);
+    const distance = this.#camera.position.distanceTo(this.#controls.target);
+    const step = 2 * distance * Math.tan((this.#camera.fov * Math.PI) / 360) * SLIDE_STEP;
+    const shift = across.multiplyScalar(-right * step).addScaledVector(ahead, -away * step);
+    this.#camera.position.add(shift);
+    this.#controls.target.add(shift);
+    this.#controls.update();
+    this.#requestRender();
   }
 
   /** The three.js objects, for poking at from the browser console while developing. */

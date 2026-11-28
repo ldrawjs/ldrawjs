@@ -1,6 +1,7 @@
 import { createContext } from "solid-js";
 
 import type { Editor } from "./editor";
+import { keyOf } from "./keyboard";
 import { strings } from "./strings";
 
 /** One line of a menu, or a line drawn between two of them. */
@@ -29,14 +30,6 @@ export interface MenuActions {
 
 export const MenuContext = createContext<MenuActions>();
 
-const onMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
-
-/** How a shortcut is written on this computer: "⇧⌘G" on a Mac, "Ctrl+Shift+G" elsewhere. */
-export function shortcut(key: string, modifiers: { command?: boolean; shift?: boolean } = {}): string {
-  if (onMac) return `${modifiers.shift ? "⇧" : ""}${modifiers.command ? "⌘" : ""}${key}`;
-  return [modifiers.command ? "Ctrl" : "", modifiers.shift ? "Shift" : "", key].filter(Boolean).join("+");
-}
-
 /**
  * The menu for a right click on the selection, in the 3D view or in the
  * model tree. What cannot be done just now is shown, but greyed out, so that
@@ -49,21 +42,21 @@ export function selectionMenu(editor: Editor): MenuItem[] {
   const group = editor.selectedGroup();
   return [
     ...(group ? ([{ label: t.rename, enabled: true, run: () => editor.startRename(group.id) }, "separator"] as const) : []),
-    { label: t.group, shortcut: shortcut("G", { command: true }), enabled: editor.canGroup(), run: editor.group },
+    { label: t.group, shortcut: keyOf("group"), enabled: editor.canGroup(), run: editor.group },
     {
       label: t.ungroup,
-      shortcut: shortcut("G", { command: true, shift: true }),
+      shortcut: keyOf("ungroup"),
       enabled: editor.canUngroup(),
       run: editor.ungroup,
     },
     "separator",
-    { label: t.duplicate, shortcut: shortcut("D", { command: true }), enabled: any, run: editor.duplicate },
+    { label: t.duplicate, shortcut: keyOf("duplicate"), enabled: any, run: editor.duplicate },
     { label: t.hide, enabled: any, run: editor.hideSelection },
-    { label: t.delete, shortcut: onMac ? "⌫" : "Del", enabled: any, run: editor.deleteSelection },
+    { label: t.delete, shortcut: keyOf("delete"), enabled: any, run: editor.deleteSelection },
     "separator",
     {
       label: t.selectAll,
-      shortcut: shortcut("A", { command: true }),
+      shortcut: keyOf("selectAll"),
       enabled: document.parts.length > 0,
       run: editor.selectAll,
     },

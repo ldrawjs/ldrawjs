@@ -761,6 +761,110 @@ button.swatch.selected {
   background: var(--border);
 }
 
+/* ---- Help page ----------------------------------------------------------- */
+
+.help {
+  width: min(860px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 45%);
+  overflow: hidden;
+}
+
+.help::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.help-page {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 34px);
+}
+
+.help-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.help-header h1 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.help-sections {
+  columns: 2 320px;
+  column-gap: 24px;
+  padding: 12px 16px 4px;
+  overflow-y: auto;
+}
+
+.help-sections section {
+  break-inside: avoid;
+  margin-bottom: 14px;
+}
+
+.help-sections h2 {
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.help-sections dl {
+  margin: 0;
+}
+
+.help-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 3px 0;
+  border-top: 1px solid var(--border);
+}
+
+.help-row dt {
+  min-width: 0;
+}
+
+.help-row dd {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  margin: 0;
+}
+
+.help kbd {
+  min-width: 22px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface-raised);
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.help-note {
+  margin: 0;
+  padding: 8px 16px 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 /* ---- Properties ---------------------------------------------------------- */
 
 .property-heading {

@@ -65,8 +65,12 @@ function setup(document = new EditorDocument()) {
 }
 
 /** Stands in for the 3D view: every part is a 2 x 4, seen from a given side. */
-function lookFrom(editor: Editor, view: PointXZ) {
-  return editor.connectView({ boxOf: () => BRICK_BOX, viewDirection: () => view });
+function lookFrom(editor: Editor, view: PointXZ, slides: [right: number, away: number][] = []) {
+  return editor.connectView({
+    boxOf: () => BRICK_BOX,
+    viewDirection: () => view,
+    slide: (right, away) => void slides.push([right, away]),
+  });
 }
 
 const FRONT: PointXZ = { x: 0, z: 1 };
@@ -721,6 +725,42 @@ describe("keyboard shortcuts", () => {
     expect(document.parts[0]!.position).toEqual([0, -24, 0]);
     handleKey(editor, key("PageUp"));
     expect(document.parts[0]!.position).toEqual([0, -32, 0]);
+    dispose();
+  });
+
+  it("slide the floor with W A S D when nothing is selected", () => {
+    const { editor, document, dispose } = setup();
+    const slides: [number, number][] = [];
+    lookFrom(editor, FRONT, slides);
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    const before = document.parts;
+
+    for (const code of ["KeyW", "KeyA", "KeyS", "KeyD"]) expect(handleKey(editor, key(code))).toBe(true);
+    // Away, left, towards the viewer, right; and the model is as it was.
+    expect(slides).toEqual([[0, 1], [-1, 0], [0, -1], [1, 0]]);
+    expect(document.parts).toBe(before);
+
+    // With a selection the same keys are about the parts again.
+    editor.select([a.id], "replace");
+    handleKey(editor, key("KeyW"));
+    expect(slides).toHaveLength(4);
+    expect(document.parts[0]!.position).toEqual([0, -24, 20]);
+    // Up and down have nothing to do with the floor.
+    document.setSelection([]);
+    handleKey(editor, key("PageUp"));
+    expect(slides).toHaveLength(4);
+    dispose();
+  });
+
+  it("open the help page with F1", () => {
+    const { editor, dispose } = setup();
+    expect(editor.helpOpen()).toBe(false);
+    expect(handleKey(editor, key("F1"))).toBe(true);
+    flush();
+    expect(editor.helpOpen()).toBe(true);
+    editor.showHelp(false);
+    flush();
+    expect(editor.helpOpen()).toBe(false);
     dispose();
   });
 

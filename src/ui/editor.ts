@@ -55,6 +55,8 @@ export interface ViewInfo {
   boxOf(part: string): Box | null;
   /** The direction the camera looks in, on the ground plane. */
   viewDirection(): PointXZ;
+  /** Slides the floor across the screen: steps to the right, and steps away from the viewer. */
+  slide(right: number, away: number): void;
 }
 
 /** What became of a model file when it was opened. */
@@ -128,6 +130,9 @@ export interface Editor {
   readonly renaming: Accessor<string | null>;
   /** Starts typing a new name for a group, or stops (null) without changing it. */
   startRename(group: string | null): void;
+  /** Whether the page that lists the shortcuts is up. */
+  readonly helpOpen: Accessor<boolean>;
+  showHelp(open: boolean): void;
 
   /** The parts catalog, once it has loaded; null until then, or if it cannot be. */
   readonly catalog: Accessor<Catalog | null>;
@@ -177,6 +182,11 @@ export interface Editor {
   /** Moves the selected parts one grid step, in a direction as seen on screen. */
   nudge(direction: Nudge): void;
   /**
+   * Slides the floor, and the model with it, one step across the screen. No
+   * part moves: it is the camera that goes the other way.
+   */
+  slideFloor(direction: Exclude<Nudge, "up" | "down">): void;
+  /**
    * Turns the selected parts a quarter turn about the vertical axis, or the
    * part being placed if there is one: to the left (1), which is
    * anticlockwise seen from above, or to the right (-1).
@@ -212,6 +222,7 @@ export function createEditor(document: EditorDocument, library: Library): Editor
   const [groups, setGroups] = createSignal(document.groups);
   const [collapsed, setCollapsed] = createSignal<ReadonlySet<string>>(new Set());
   const [renaming, setRenaming] = createSignal<string | null>(null);
+  const [helpOpen, setHelpOpen] = createSignal(false);
   const [selection, setSelection] = createSignal(document.selection);
   const [hidden, setHidden] = createSignal(document.hidden);
   const [catalog, setCatalog] = createSignal<Catalog | null>(null);
@@ -387,6 +398,9 @@ export function createEditor(document: EditorDocument, library: Library): Editor
       setRenaming(group);
     },
 
+    helpOpen,
+    showHelp: (open) => void setHelpOpen(open),
+
     connectView: (info) => {
       view = info;
       return () => {
@@ -445,6 +459,11 @@ export function createEditor(document: EditorDocument, library: Library): Editor
       const along = direction === "forward" || direction === "back" ? forward : right;
       const sign = direction === "forward" || direction === "right" ? 1 : -1;
       moveBy([along.x * sign * now.step, 0, along.z * sign * now.step]);
+    },
+    slideFloor: (direction) => {
+      const sign = direction === "forward" || direction === "right" ? 1 : -1;
+      if (direction === "left" || direction === "right") view?.slide(sign, 0);
+      else view?.slide(0, sign);
     },
     // LDraw's Y axis points down, so a positive turn about it is clockwise from above.
     turn: (direction) => rotate("y", -direction),

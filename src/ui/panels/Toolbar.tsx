@@ -72,6 +72,10 @@ export const Toolbar: Component = () => {
         </select>
       </label>
 
+      <div class="toolbar-group" role="group" aria-label={t.help}>
+        <Action label={t.help} enabled onRun={() => editor.showHelp(true)} />
+      </div>
+
       <span class="model-name" title={editor.modelName()}>
         {editor.modelName()}
         {editor.modified() ? ` (${strings.files.modified})` : ""}
