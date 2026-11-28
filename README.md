@@ -1,0 +1,148 @@
+# ldrawjs
+
+A brick model editor that runs in the browser, built on the open
+[LDraw](https://www.ldraw.org) parts library. Nothing to install, no account,
+no server: open the page and build.
+
+**Try it: <https://ldrawjs.github.io/ldrawjs/>**
+
+The project is young. It can already build, colour, save and reopen models;
+the list of what it cannot do yet is further down, and it is not short.
+
+## What it does
+
+- **Parts catalog.** Search some 24,000 parts by id, by words in the name
+  ("brick 2x4" and "brick 2 x 4" both work) or by keyword, and filter by
+  category. Printed parts, stickers and aliases are hidden until asked for.
+- **Building.** Pick a part and click to place it. It lands on the grid, on
+  top of whatever is under the cursor.
+- **Editing.** Drag parts around, select with a click or a dragged rectangle,
+  turn, tip, duplicate, delete. Everything can be undone.
+- **Colours.** The LDraw palette of 320 colours, grouped and searchable. A
+  click paints the selected parts.
+- **Files.** Opens and saves LDraw models (`.ldr`, `.mpd`), so models move
+  freely between this and other LDraw tools. A copy of the open model is kept
+  in the browser and comes back after a reload.
+- **Model list and properties.** Every part of the model in a list, with
+  hide and show, and exact position and rotation for the selected part.
+
+## Controls
+
+| Mouse | |
+|---|---|
+| Left click | Select a part. Shift adds or removes. |
+| Left drag on a part | Move it, along with the rest of the selection. |
+| Left drag on empty space | Select with a rectangle. |
+| Right drag | Turn the camera. |
+| Middle drag, or Shift + right drag | Slide the camera. |
+| Wheel | Zoom towards the cursor. |
+| Alt + left drag | Turn the camera (for trackpads). |
+
+| Keyboard | |
+|---|---|
+| `←` `→` | Turn a quarter turn, the selection or the part being placed. |
+| `↑` `↓` | Tip a quarter turn. |
+| `W` `A` `S` `D` | Move the selection one grid step, as seen on screen. |
+| `PageUp` `PageDown` | Move up or down by the height of a plate. |
+| `Ctrl/Cmd + Z`, with `Shift` | Undo, redo. |
+| `Ctrl/Cmd + D` | Duplicate. |
+| `Ctrl/Cmd + A` | Select everything. |
+| `Ctrl/Cmd + O`, `Ctrl/Cmd + S` | Open, save. With `Shift`, save as. |
+| `Delete` | Delete the selection. |
+| `Esc` | Stop placing, cancel a drag, or clear the selection. |
+
+Shortcuts go by where a key is on the keyboard, not by the letter it types,
+so they work the same in any keyboard language.
+
+## What it does not do yet
+
+- **No snapping to studs and no collision checks.** A part lands by its
+  bounding box, in steps of one plate. That is right for bricks and plates and
+  wrong for anything that connects sideways or at an angle, and nothing stops
+  one part being placed inside another.
+- **No sub-models, building steps or instructions.** An `.mpd` file with
+  sub-models opens as one flat model. To protect the original, such a file is
+  never saved over itself.
+- **No Studio `.io` files.** Export the model as LDraw first.
+- **No touch support** for editing; a finger only moves the camera.
+- **Turning is in quarter turns only** from the keyboard and toolbar. Other
+  angles can be typed in the properties panel.
+- **Large models are untested.** A grid of 2,000 identical bricks runs
+  smoothly; models with many different parts have not been measured.
+
+## Browser support
+
+The 3D view uses WebGPU where the browser has it and falls back to WebGL 2
+where it does not. Add `?renderer=webgl` to the address to force WebGL 2.
+
+Saving straight back to the opened file needs the File System Access API
+(Chrome, Edge). Other browsers open files through a file chooser and save by
+downloading.
+
+## How it is put together
+
+The app is static files. It has no server-side code and stores nothing
+anywhere but the user's own browser.
+
+```
+src/
+├── core/        The model: parts, selection, undo, LDraw files, catalog, colours.
+│                Plain TypeScript. No DOM, no UI framework, no 3D library.
+├── viewport/    The 3D view, on three.js. Follows the model and reports what
+│                the user does in it; it never changes the model itself.
+└── ui/          The panels, toolbar and shortcuts, in Solid.
+```
+
+Dependencies point one way only: `ui` may use `viewport` and `core`,
+`viewport` may use `core`, and `core` uses nothing. That is what lets the
+whole model layer be tested without a browser.
+
+The parts themselves are not in this repository. The app fetches them from
+wherever `public/config.json` points:
+
+```json
+{ "libraryUrl": "https://ldrawjs.github.io/ldrawjs-db/" }
+```
+
+That library holds one GLB file and one thumbnail per part, a catalog and
+the colour table. It is generated from the official LDraw library by the
+tools in [ldrawjs-utils](https://github.com/ldrawjs/ldrawjs-utils) and
+published from [ldrawjs-db](https://github.com/ldrawjs/ldrawjs-db). To run
+against another copy, change the address.
+
+## Development
+
+Requires Node.js 22.12 or later; 20.19 and later 20.x releases also work. The
+automated build uses 24.
+
+```sh
+npm install
+npm run dev        # development server at http://localhost:5173
+npm test           # unit tests
+npm run build      # type-check, then build into dist/
+npm run preview    # serve the built app locally
+```
+
+Every push and pull request is type-checked, tested and built. Changes that
+reach `main` are published to GitHub Pages automatically; see
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml).
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how the code is organised and
+what a change is expected to come with.
+
+## Credits and licence
+
+The code in this repository is released under the [MIT licence](LICENSE).
+
+The part shapes, names and colours come from the
+[LDraw parts library](https://library.ldraw.org), the work of the LDraw
+community, which is licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Every converted
+part file carries its author and licence. LDraw™ is a trademark owned and
+licensed by the Jessiman Estate.
+
+This is an independent, community project. It is not affiliated with,
+sponsored by or endorsed by any toy manufacturer.
+
+Built with [three.js](https://threejs.org), [Solid](https://www.solidjs.com)
+and [Vite](https://vite.dev).
