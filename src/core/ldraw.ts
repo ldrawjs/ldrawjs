@@ -12,6 +12,12 @@
  * `0 !LEOCAD GROUP END` after them, one pair inside another for a group
  * inside a group. A group is told apart by its name.
  *
+ * BrickLink Studio keeps its models in a dialect of its own, which it also
+ * hands out with an `.ldr` name: a part is placed by a line of type 11, which
+ * is a type 1 line with three more fields after the colour (an id for the
+ * part and two settings of Studio's). Those lines are read as the type 1
+ * lines they amount to, and written back as such.
+ *
  * An `.mpd` file can hold several models that refer to each other. The
  * editor has no sub-models, so they are merged into one flat list of parts
  * on the way in, each part ending up where the nesting put it.
@@ -47,9 +53,15 @@ interface Reference {
   readonly file: string;
 }
 
-/** Reads a type 1 line. Null if the line is anything else, or malformed. */
+/**
+ * Reads a line that places a part or a sub-model: type 1, or Studio's type
+ * 11. Null if the line is anything else, or malformed.
+ */
 function parseReference(line: string): Reference | null {
-  const match = /^\s*1\s+(\S+)((?:\s+\S+){12})\s+(.+?)\s*$/.exec(line);
+  const match =
+    /^\s*1\s+(\S+)((?:\s+\S+){12})\s+(.+?)\s*$/.exec(line) ??
+    // Studio: the colour, then an id and two settings, then what a type 1 line has.
+    /^\s*11\s+(\S+)(?:\s+\S+){3}((?:\s+\S+){12})\s+(.+?)\s*$/.exec(line);
   if (!match) return null;
   // Number() also reads the 0x2RRGGBB form of a direct colour.
   const color = Number(match[1]);

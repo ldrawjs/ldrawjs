@@ -68,7 +68,8 @@ function download(name: string, text: string): void {
 
 /** The model is always written as a single flat model, whatever it was read from. */
 function ldrName(name: string): string {
-  return name.replace(/\.(mpd|dat)$/i, ".ldr");
+  // `.io` is what a model that came out of Studio calls itself inside the file.
+  return name.replace(/\.(mpd|dat|io)$/i, ".ldr");
 }
 
 function describe(report: LoadReport): string {

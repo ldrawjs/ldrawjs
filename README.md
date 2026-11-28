@@ -75,7 +75,8 @@ so they work the same in any keyboard language.
 - **No sub-models, building steps or instructions.** An `.mpd` file with
   sub-models opens as one flat model. To protect the original, such a file is
   never saved over itself.
-- **No Studio `.io` files.** Export the model as LDraw first.
+- **No Studio `.io` files.** Export the model as LDraw first. The `.ldr`
+  that Studio writes in its own dialect (lines of type 11) does open.
 - **No touch support** for editing; a finger only moves the camera.
 - **Turning is in quarter turns only** from the keyboard and toolbar. Other
   angles can be typed in the properties panel.
