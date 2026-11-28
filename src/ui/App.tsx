@@ -28,7 +28,8 @@ export const App: Component<{ library: Library }> = (props) => {
   const files = createFileActions(editor);
 
   // Bring back the model from last time, and keep a copy of this one as it changes.
-  onSettled(() => startAutosave(editor));
+  // On a first visit there is nothing to bring back, and the example model is shown instead.
+  onSettled(() => startAutosave(editor, () => void files.openDefault()));
 
   /** A model file dropped anywhere on the window is opened. */
   const onDrop = (event: DragEvent) => {

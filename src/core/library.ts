@@ -9,6 +9,8 @@ import { libraryUrls, loadConfig, type LibraryUrls } from "./config";
 export interface Library {
   readonly urls: LibraryUrls;
   readonly colors: ColorTable;
+  /** A model to show when there is nothing else to open; null for none. */
+  readonly defaultModelUrl: string | null;
   /** Downloads the GLB of one part. Rejects if the part does not exist. */
   fetchPart(id: string): Promise<ArrayBuffer>;
   /**
@@ -28,12 +30,14 @@ async function fetchOk(url: string): Promise<Response> {
 
 /** Reads `config.json`, then the colour table from the library it points at. */
 export async function loadLibrary(configUrl?: string): Promise<Library> {
-  const urls = libraryUrls(await loadConfig(configUrl));
+  const config = await loadConfig(configUrl);
+  const urls = libraryUrls(config);
   const colors = parseColors(await (await fetchOk(urls.colors)).json());
   let catalog: Promise<Catalog> | undefined;
   return {
     urls,
     colors,
+    defaultModelUrl: config.defaultModel,
     fetchPart: async (id) => (await fetchOk(urls.part(id))).arrayBuffer(),
     loadCatalog: () => {
       if (!catalog) {

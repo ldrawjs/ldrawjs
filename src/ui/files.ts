@@ -20,6 +20,12 @@ export interface FileActions {
   openFile(file: File): Promise<void>;
   save(): Promise<void>;
   saveAs(): Promise<void>;
+  /**
+   * Shows the model the app is configured to open with, if there is one and
+   * the editor is still untouched. For a first visit, when there is nothing
+   * of the user's own to bring back.
+   */
+  openDefault(): Promise<void>;
 }
 
 /** The parts of the File System Access API used here; not every browser has them. */
@@ -153,6 +159,22 @@ export function createFileActions(editor: Editor): FileActions {
       else await saveAs();
     }),
     saveAs: guarded(saveAs),
+    openDefault: async () => {
+      const url = editor.library.defaultModelUrl;
+      if (!url) return;
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+        const text = await response.text();
+        // The user may have started on something while it was on its way.
+        if (editor.document.parts.length > 0 || editor.document.isModified) return;
+        await editor.loadModel(url.slice(url.lastIndexOf("/") + 1), text);
+        handle = null;
+      } catch (error) {
+        // An example that fails to arrive is not worth an error message: the editor is simply empty.
+        console.warn(`could not load the default model ${url}`, error);
+      }
+    },
   };
 }
 

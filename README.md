@@ -6,6 +6,9 @@ no server: open the page and build.
 
 **Try it: <https://ldrawjs.github.io/ldrawjs/>**
 
+It opens with a small example car, so there is something to turn around and
+take apart straight away.
+
 The project is young. It can already build, colour, save and reopen models;
 the list of what it cannot do yet is further down, and it is not short.
 
@@ -101,8 +104,14 @@ The parts themselves are not in this repository. The app fetches them from
 wherever `public/config.json` points:
 
 ```json
-{ "libraryUrl": "https://ldrawjs.github.io/ldrawjs-db/" }
+{
+  "libraryUrl": "https://ldrawjs.github.io/ldrawjs-db/",
+  "defaultModel": "models/car.ldr"
+}
 ```
+
+`defaultModel` is the model shown on a first visit, when there is nothing of
+the user's own to bring back. Leave it out to start with an empty model.
 
 That library holds one GLB file and one thumbnail per part, a catalog and
 the colour table. It is generated from the official LDraw library by the
@@ -143,6 +152,9 @@ licensed by the Jessiman Estate.
 
 This is an independent, community project. It is not affiliated with,
 sponsored by or endorsed by any toy manufacturer.
+
+The example car, `public/models/car.ldr`, is the sample model that ships with
+the LDraw library, by James Jessiman, included unchanged.
 
 Built with [three.js](https://threejs.org), [Solid](https://www.solidjs.com)
 and [Vite](https://vite.dev).

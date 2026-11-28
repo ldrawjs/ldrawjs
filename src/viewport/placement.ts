@@ -44,13 +44,35 @@ export function snapToGrid(cursor: PointXZ, box: Box, step: number, grab: PointX
 }
 
 /**
- * The origin height (LDraw Y) at which the part rests on a surface that is
- * `surfaceHeight` LDU above the ground.
+ * The origin height (LDraw Y) at which the part rests on top of another
+ * part, whose surface is `surfaceHeight` LDU above the model's zero level
+ * (negative below it).
  */
 export function restingY(surfaceHeight: number, box: Box): number {
   // The small allowance keeps a surface that is a hair under a level on that level.
-  const level = Math.floor(Math.max(0, surfaceHeight) / REST_STEP + 1e-3) * REST_STEP;
+  const level = Math.floor(surfaceHeight / REST_STEP + 1e-3) * REST_STEP;
   return -level - box.max[1] + 0;
+}
+
+/**
+ * The origin height (LDraw Y) at which the part stands on the floor, which
+ * is `floorHeight` LDU above the model's zero level (negative below it).
+ * Unlike the top of a part, the floor is exactly where it is: no levels.
+ */
+export function standingY(floorHeight: number, box: Box): number {
+  return -floorHeight - box.max[1] + 0;
+}
+
+/**
+ * Where the floor belongs for a model whose lowest point is `lowest` LDU
+ * above its zero level: under the model, never above zero, and on a whole
+ * LDU so that parts stood on it get tidy positions.
+ *
+ * Models are not all built upwards from zero. A car has its wheels below
+ * the plate it is built on; with the floor at zero it would sit sunk in it.
+ */
+export function floorUnder(lowest: number): number {
+  return Math.min(0, Math.floor(lowest + 1e-3)) + 0;
 }
 
 /**

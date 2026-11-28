@@ -45,12 +45,16 @@ async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) =>
  * Brings back the model that was open last time, then keeps the copy up to
  * date as the model changes. Returns a function that stops it.
  *
+ * `onNothingToRestore` is called when there was no model to bring back: a
+ * first visit, or a browser that will not let the page store anything.
+ *
  * Failures are logged and otherwise ignored: a browser that refuses storage
  * (private windows sometimes do) must not stop the editor from working.
  */
-export function startAutosave(editor: Editor): () => void {
+export function startAutosave(editor: Editor, onNothingToRestore: () => void = () => {}): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
+  let restored = false;
   let unsubscribe = () => {};
 
   const save = () => {
@@ -79,10 +83,12 @@ export function startAutosave(editor: Editor): () => void {
       // Only into an untouched editor: never over something the user has already started.
       if (stopped || !saved || editor.document.parts.length > 0 || editor.document.isModified) return;
       editor.restoreModel(saved.name, saved.text, !saved.modified);
+      restored = true;
     })
     .catch((error: unknown) => console.warn("autosave could not be read", error))
     .finally(() => {
       if (stopped) return;
+      if (!restored) onNothingToRestore();
       unsubscribe = editor.document.subscribe(schedule);
       document.addEventListener("visibilitychange", onHide);
     });

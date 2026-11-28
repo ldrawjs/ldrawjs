@@ -9,6 +9,11 @@
 export interface AppConfig {
   /** Folder that holds the library files; always ends with a slash. */
   readonly libraryUrl: string;
+  /**
+   * A model to show when the app is opened with nothing to restore, as an
+   * address relative to the page. Null to start with an empty model.
+   */
+  readonly defaultModel: string | null;
 }
 
 /** The URLs of everything in the library, for one configuration. */
@@ -24,12 +29,18 @@ export function parseConfig(json: unknown): AppConfig {
   if (typeof json !== "object" || json === null) {
     throw new Error("config.json must contain an object");
   }
-  const libraryUrl = (json as Record<string, unknown>).libraryUrl;
+  const { libraryUrl, defaultModel } = json as Record<string, unknown>;
   if (typeof libraryUrl !== "string" || libraryUrl.trim() === "") {
     throw new Error('config.json must set "libraryUrl" to the address of the parts library');
   }
+  if (defaultModel !== undefined && defaultModel !== null && typeof defaultModel !== "string") {
+    throw new Error('config.json: "defaultModel" must be the address of a model file, if it is set at all');
+  }
   const trimmed = libraryUrl.trim();
-  return { libraryUrl: trimmed.endsWith("/") ? trimmed : `${trimmed}/` };
+  return {
+    libraryUrl: trimmed.endsWith("/") ? trimmed : `${trimmed}/`,
+    defaultModel: defaultModel?.trim() || null,
+  };
 }
 
 export function libraryUrls(config: AppConfig): LibraryUrls {

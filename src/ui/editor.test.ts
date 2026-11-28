@@ -31,8 +31,9 @@ const catalog = parseCatalog({
 
 /** A library that is never actually fetched from. */
 const library: Library = {
-  urls: libraryUrls({ libraryUrl: "/library/" }),
+  urls: libraryUrls({ libraryUrl: "/library/", defaultModel: null }),
   colors: new ColorTable([]),
+  defaultModelUrl: null,
   fetchPart: () => Promise.reject(new Error("not available in tests")),
   loadCatalog: () => Promise.resolve(catalog),
 };
@@ -588,6 +589,7 @@ describe("keyboard shortcuts", () => {
       openFile: async () => void calls.push("openFile"),
       save: async () => void calls.push("save"),
       saveAs: async () => void calls.push("saveAs"),
+      openDefault: async () => void calls.push("openDefault"),
     };
     expect(handleKey(editor, key("KeyS", { metaKey: true }), files)).toBe(true);
     expect(handleKey(editor, key("KeyS", { ctrlKey: true, shiftKey: true }), files)).toBe(true);

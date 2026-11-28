@@ -36,7 +36,7 @@ import {
 import { fromScenePosition, LDU, STUD, toSceneMatrix } from "./ldraw-space";
 import { MaterialLibrary, type Look } from "./materials";
 import { PartCache, type PartPrimitive, type PartTemplate } from "./part-cache";
-import { besideFace, restingY, snapToGrid, supportPoints } from "./placement";
+import { besideFace, floorUnder, restingY, snapToGrid, standingY, supportPoints } from "./placement";
 
 /** A part the user is about to place: it follows the cursor until dropped. */
 export interface PlacementRequest {
@@ -130,7 +130,6 @@ const GRID_STUDS = 64;
 const VIEW_DIRECTION = new Vector3(0.62, 0.55, 1).normalize();
 /** A press and release closer together than this, in pixels, is a click, not a drag. */
 const CLICK_SLOP = 5;
-const GROUND = new Plane(new Vector3(0, 1, 0), 0);
 const DOWN = new Vector3(0, -1, 0);
 
 function round(value: number): number {
@@ -198,6 +197,11 @@ export class Viewport {
   readonly #extent = new Sphere();
 
   #grid: GridHelper | undefined;
+  /**
+   * How high the floor is, in LDU above the model's zero level. Zero, or
+   * lower for a model that reaches below zero; set when a model is loaded.
+   */
+  #floor = 0;
   #frame = 0;
   #loading = 0;
   /** Set when a whole model arrives at once and should be brought into view. */
@@ -372,7 +376,12 @@ export class Viewport {
       this.#generation = this.#document.generation;
       this.#cancelGesture();
       this.#frameWhenLoaded = this.#document.parts.length > 0;
-      if (!this.#frameWhenLoaded) queueMicrotask(() => this.frameAll());
+      if (!this.#frameWhenLoaded) {
+        queueMicrotask(() => {
+          this.#layFloor();
+          this.frameAll();
+        });
+      }
     }
     const current = new Set<string>();
     for (const instance of this.#document.parts) {
@@ -460,11 +469,13 @@ export class Viewport {
       .finally(() => {
         this.#loading--;
         if (this.#disposed) return;
-        this.#updateExtent();
         if (this.#loading === 0 && this.#frameWhenLoaded) {
+          // A whole model has arrived: put the floor under it and look at it.
           this.#frameWhenLoaded = false;
+          this.#layFloor();
           this.frameAll();
         }
+        this.#updateExtent();
         this.#requestRender();
       });
   }
@@ -509,9 +520,23 @@ export class Viewport {
   /** Recomputes what the camera's depth range has to cover. */
   #updateExtent(): void {
     const half = (GRID_STUDS * STUD) / 2;
+    const y = this.#floor * LDU;
     const bounds = this.#modelBounds();
-    bounds.expandByPoint(new Vector3(-half, 0, -half)).expandByPoint(new Vector3(half, 0, half));
+    bounds.expandByPoint(new Vector3(-half, y, -half)).expandByPoint(new Vector3(half, y, half));
     bounds.getBoundingSphere(this.#extent);
+  }
+
+  /**
+   * Puts the floor under the model as it is now. Done when a model is
+   * loaded, not while it is edited: a floor that moved as parts were dragged
+   * would be no floor at all.
+   */
+  #layFloor(): void {
+    const bounds = this.#modelBounds();
+    this.#floor = bounds.isEmpty() ? 0 : floorUnder(bounds.min.y / LDU);
+    if (this.#grid) this.#grid.position.y = this.#floor * LDU;
+    this.#updateExtent();
+    this.#requestRender();
   }
 
   // ---- What the user does with the pointer --------------------------------
@@ -780,7 +805,9 @@ export class Viewport {
       }
     }
     if (!cursor) {
-      const onGround = this.#raycaster.ray.intersectPlane(GROUND, new Vector3());
+      // The plane y = floor: its normal points up, and its constant is minus its height.
+      const floor = new Plane(new Vector3(0, 1, 0), -this.#floor * LDU);
+      const onGround = this.#raycaster.ray.intersectPlane(floor, new Vector3());
       if (!onGround) return null;
       const [x, , z] = fromScenePosition(onGround.x, onGround.y, onGround.z);
       cursor = { x, z };
@@ -790,19 +817,25 @@ export class Viewport {
     if (Math.abs(cursor.x) > reach || Math.abs(cursor.z) > reach) return null;
 
     const origin = snapToGrid(cursor, box, this.#gridStep, grab);
-    let height = 0;
+    // The highest part under the box, if there is any; otherwise the floor.
+    let height: number | null = null;
     for (const point of supportPoints(origin, box)) {
-      height = Math.max(height, this.#heightAt(point, surfaces));
+      const here = this.#heightAt(point, surfaces);
+      if (here !== null && here > this.#floor) height = Math.max(height ?? here, here);
     }
-    return [origin.x, restingY(height, box), origin.z];
+    const y = height === null ? standingY(this.#floor, box) : restingY(height, box);
+    return [origin.x, y, origin.z];
   }
 
-  /** How high `surfaces` reach above a point of the floor, in LDU. */
-  #heightAt(point: PointXZ, surfaces: Mesh[]): number {
+  /**
+   * How high `surfaces` reach above a point, in LDU above the model's zero
+   * level, or null if there is nothing above that point.
+   */
+  #heightAt(point: PointXZ, surfaces: Mesh[]): number | null {
     const top = this.#extent.center.y + this.#extent.radius + STUD;
     this.#raycaster.set(new Vector3(point.x * LDU, top, -point.z * LDU), DOWN);
     const hit = this.#raycaster.intersectObjects(surfaces, false)[0];
-    return hit ? Math.max(0, hit.point.y / LDU) : 0;
+    return hit ? hit.point.y / LDU : null;
   }
 
   // ---- Drawing -------------------------------------------------------------
@@ -857,6 +890,7 @@ export class Viewport {
       read("--viewport-grid-strong", "#4a505c"),
       read("--viewport-grid", "#2a2e36"),
     );
+    this.#grid.position.y = this.#floor * LDU;
     this.#scene.add(this.#grid);
     this.#requestRender();
   };

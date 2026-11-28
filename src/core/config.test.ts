@@ -4,10 +4,22 @@ import { libraryUrls, parseConfig } from "./config";
 
 describe("parseConfig", () => {
   it("accepts a library address and makes it end with a slash", () => {
-    expect(parseConfig({ libraryUrl: "/library" })).toEqual({ libraryUrl: "/library/" });
+    expect(parseConfig({ libraryUrl: "/library" })).toEqual({ libraryUrl: "/library/", defaultModel: null });
     expect(parseConfig({ libraryUrl: " https://cdn.example/lib/ " })).toEqual({
       libraryUrl: "https://cdn.example/lib/",
+      defaultModel: null,
     });
+  });
+
+  it("takes an optional model to open with", () => {
+    const config = (defaultModel: unknown) => parseConfig({ libraryUrl: "/library/", defaultModel });
+    expect(config("models/car.ldr").defaultModel).toBe("models/car.ldr");
+    expect(config(" models/car.ldr ").defaultModel).toBe("models/car.ldr");
+    // Leaving it out, or blank, means starting with an empty model.
+    expect(config(undefined).defaultModel).toBeNull();
+    expect(config(null).defaultModel).toBeNull();
+    expect(config("  ").defaultModel).toBeNull();
+    expect(() => config(5)).toThrow(/defaultModel/);
   });
 
   it("rejects a file that does not say where the library is", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Box } from "../core";
-import { besideFace, restingY, snapToGrid, supportPoints } from "./placement";
+import { besideFace, floorUnder, restingY, snapToGrid, standingY, supportPoints } from "./placement";
 
 type Footprint = Box;
 
@@ -89,6 +89,33 @@ describe("restingY", () => {
   it("forgives a surface that is a hair below its level", () => {
     expect(restingY(23.9999, BRICK_2X4)).toBe(-48);
     expect(restingY(-0.0001, BRICK_2X4)).toBe(-24);
+  });
+
+  it("works below the model's zero level too", () => {
+    // On top of a part whose surface is 16 LDU below zero.
+    expect(restingY(-16, BRICK_2X4)).toBe(-8);
+    // The stud on it, 4 LDU higher, still does not hold the brick up.
+    expect(restingY(-12, BRICK_2X4)).toBe(-8);
+  });
+});
+
+describe("the floor", () => {
+  it("stays at zero for a model built upwards from zero", () => {
+    expect(floorUnder(0)).toBe(0);
+    expect(floorUnder(8)).toBe(0);
+    expect(floorUnder(-0.0002)).toBe(0);
+  });
+
+  it("drops to the lowest point of a model that reaches below zero", () => {
+    expect(floorUnder(-24)).toBe(-24);
+    // On a whole unit, at or just under the lowest point.
+    expect(floorUnder(-24.75)).toBe(-25);
+  });
+
+  it("stands a part with its underside exactly on it", () => {
+    expect(standingY(0, BRICK_2X4)).toBe(-24);
+    expect(standingY(-24, BRICK_2X4)).toBe(0);
+    expect(standingY(-25, PLATE_2X4)).toBe(17);
   });
 });
 

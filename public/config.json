@@ -1,3 +1,4 @@
 {
-  "libraryUrl": "https://ldrawjs.github.io/ldrawjs-db/"
+  "libraryUrl": "https://ldrawjs.github.io/ldrawjs-db/",
+  "defaultModel": "models/car.ldr"
 }
