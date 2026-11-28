@@ -286,3 +286,48 @@ describe("groups in model files", () => {
     expect(model.parts.map((part) => part.group)).toEqual([model.groups[0]!.id, model.groups[0]!.id]);
   });
 });
+
+describe("models from BrickLink Studio", () => {
+  // As Studio writes them: type 11 lines, sub-models named without an extension.
+  const studio = [
+    "0 FILE Cougar.io",
+    "0 Untitled Model",
+    "0 Name: Cougar",
+    "0 CustomBrick",
+    "0 NumOfBricks 3",
+    "11 71 2771293696958229364 False 0 1.000000 -84.001590 14.999800 0.000000 0.000000 -1.000000 0.000000 1.000000 0.000000 1.000000 0.000000 -0.000001 3021.dat",
+    "0 STEP",
+    "11 16 -8802537311485440762 False 0 0.000000 -8.000000 0.000000 1.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 1.000000 cockpit base",
+    "0 NOFILE",
+    "0 FILE cockpit base",
+    "0 Name: cockpit base",
+    "11 0 4457909208054776085 False 0 10.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 1.000000 47720.dat",
+    "11 72 1006728864105760912 False 0 0.000000 -24.000000 0.000000 1.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 1.000000 61780.dat",
+    "0 NOFILE",
+  ].join("\r\n");
+
+  it("reads Studio's own lines for placing parts", () => {
+    const model = parseModel(studio, "Cougar.ldr");
+    expect(model.name).toBe("Cougar.io");
+    expect(model.mergedSubmodels).toBe(1);
+    expect(model.parts.map((part) => [part.part, part.color, part.position])).toEqual([
+      ["3021", 71, [1, -84.00159, 14.9998]],
+      ["47720", 0, [10, -8, 0]],
+      ["61780", 72, [0, -32, 0]],
+    ]);
+    expect(model.parts[0]!.rotation).toEqual([0, 0, -1, 0, 1, 0, 1, 0, -0.000001]);
+  });
+
+  it("writes them back as ordinary LDraw", () => {
+    const document = new EditorDocument();
+    document.replace({ ...parseModel(studio, "Cougar.ldr") });
+    const lines = serializeModel(document).split("\r\n");
+    expect(lines).toContain("1 71 1 -84.00159 14.9998 0 0 -1 0 1 0 1 0 -0.000001 3021.dat");
+    expect(lines.some((line) => line.startsWith("11 "))).toBe(false);
+  });
+
+  it("does not take other lines that start with 11 for parts", () => {
+    const model = parseModel("11 71 3021.dat\n11 71 a b c 1 2 3 x 0 0 0 1 0 0 0 1 3021.dat", "odd.ldr");
+    expect(model.parts).toEqual([]);
+  });
+});
