@@ -24,13 +24,20 @@ the list of what it cannot do yet is further down, and it is not short.
 - **Groups.** Group parts to keep them together: a click on one selects them
   all. Groups can hold groups, can be named, and are saved in the model file
   the way LeoCAD writes them.
-- **Right-click menu.** Group, ungroup, rename, duplicate, hide and delete,
-  on the parts in the 3D view or on their rows in the model list.
+- **Menus.** File, Edit, Window and Help along the top, as in a desktop
+  application, each item with its shortcut beside it. A right click on parts
+  in the 3D view, or on their rows in the model list, brings up the same
+  editing commands at the cursor.
 - **Colours.** The LDraw palette of 320 colours, grouped and searchable. A
   click paints the selected parts.
 - **Files.** Opens and saves LDraw models (`.ldr`, `.mpd`), so models move
   freely between this and other LDraw tools. A copy of the open model is kept
   in the browser and comes back after a reload.
+- **Panels that dock.** The panels sit at the two sides of the 3D view.
+  Fold one up or close it with the small buttons on its header, drag its tab
+  onto another panel to join them as tabs or beside it to split them again,
+  and drag the borders to resize. The **Window** menu shows and hides each
+  kind of panel. The layout is remembered by the browser.
 - **Model list and properties.** The model as a tree of groups and parts.
   Click a group to close or open it, double-click to rename it, and use the
   eye at the end of a row to hide or show it. Exact position and rotation for
@@ -65,8 +72,8 @@ the list of what it cannot do yet is further down, and it is not short.
 | `F1` | Show the help page, or close it. |
 
 Shortcuts go by where a key is on the keyboard, not by the letter it types,
-so they work the same in any keyboard language. **Help** in the toolbar
-shows all of this inside the app.
+so they work the same in any keyboard language. **Help → Keyboard and
+Mouse** shows all of this inside the app.
 
 ## What it does not do yet
 
@@ -80,7 +87,7 @@ shows all of this inside the app.
 - **No Studio `.io` files.** Export the model as LDraw first. The `.ldr`
   that Studio writes in its own dialect (lines of type 11) does open.
 - **No touch support** for editing; a finger only moves the camera.
-- **Turning is in quarter turns only** from the keyboard and toolbar. Other
+- **Turning is in quarter turns only** from the keyboard and the Edit menu. Other
   angles can be typed in the properties panel.
 - **Large models are untested.** A grid of 2,000 identical bricks runs
   smoothly; models with many different parts have not been measured.
@@ -105,7 +112,7 @@ src/
 │                Plain TypeScript. No DOM, no UI framework, no 3D library.
 ├── viewport/    The 3D view, on three.js. Follows the model and reports what
 │                the user does in it; it never changes the model itself.
-└── ui/          The panels, toolbar and shortcuts, in Solid.
+└── ui/          The panels, menus and shortcuts, in Solid.
 ```
 
 Dependencies point one way only: `ui` may use `viewport` and `core`,

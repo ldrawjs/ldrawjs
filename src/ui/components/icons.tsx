@@ -1,7 +1,7 @@
 import type { Component } from "solid-js";
 
 /**
- * The small pictures the model tree uses. They are drawn in the colour of
+ * The small pictures the interface uses. They are drawn in the colour of
  * the text around them (`currentColor`), on a 16 x 16 grid.
  */
 
@@ -44,5 +44,43 @@ export const GroupIcon: Component = () => (
       stroke-linejoin="round"
       stroke-linecap="round"
     />
+  </svg>
+);
+
+/** The parts catalog: a brick. */
+export const PartsIcon: Component = () => (
+  <svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+    <path d="M2.5 6.5h11v6h-11zM4.5 6.5v-2H7v2M9 6.5v-2h2.5v2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
+  </svg>
+);
+
+/** The colours: a drop of paint. */
+export const ColorsIcon: Component = () => (
+  <svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+    <path d="M8 2.2c2.3 2.9 3.8 5 3.8 7a3.8 3.8 0 0 1-7.6 0c0-2 1.5-4.1 3.8-7z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
+  </svg>
+);
+
+/** The model tree: a line with two lines under it, set in. */
+export const ModelIcon: Component = () => (
+  <svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+    <path d="M2.5 3.5h6M4.5 5.5V12h2.5M4.5 8H7M9.5 8h4M9.5 12h4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
+  </svg>
+);
+
+/** The properties: three sliders. */
+export const PropertiesIcon: Component = () => (
+  <svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+    <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
+    <circle cx="6" cy="4.5" r="1.7" fill="currentColor" />
+    <circle cx="10.5" cy="8" r="1.7" fill="currentColor" />
+    <circle cx="5" cy="11.5" r="1.7" fill="currentColor" />
+  </svg>
+);
+
+/** A cross, for closing. */
+export const CloseIcon: Component = () => (
+  <svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+    <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
   </svg>
 );

@@ -1,6 +1,7 @@
 import { For, onSettled, type Component } from "solid-js";
 
 import { helpSections } from "../keyboard";
+import { CloseIcon } from "./icons";
 import { strings } from "../strings";
 
 /**
@@ -44,8 +45,8 @@ export const HelpPage: Component<{ onClose: () => void }> = (props) => {
       <div class="help-page">
         <header class="help-header">
           <h1>{t.title}</h1>
-          <button type="button" class="toolbar-button symbol" aria-label={t.close} title={t.close} onClick={() => dialog?.close()}>
-            ×
+          <button type="button" class="icon-button" aria-label={t.close} title={t.close} onClick={() => dialog?.close()}>
+            <CloseIcon />
           </button>
         </header>
         <div class="help-sections">

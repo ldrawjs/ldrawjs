@@ -225,9 +225,13 @@ export function keyText(key: Pick<Key, "code" | "command" | "shift">, mac = onMa
   return [key.command ? "Ctrl" : "", key.shift ? "Shift" : "", name].filter(Boolean).join("+");
 }
 
-/** The key to show beside a menu item that does the same as a shortcut. */
-export function keyOf(id: ShortcutId, mac = onMac): string {
-  const key = ALL.find((shortcut) => shortcut.id === id)?.keys[0];
+/**
+ * The key to show beside a menu item that does the same as a shortcut: its
+ * first key, or the one at `index` where each key of the shortcut does
+ * something of its own (the two arrows that turn).
+ */
+export function keyOf(id: ShortcutId, index = 0, mac = onMac): string {
+  const key = ALL.find((shortcut) => shortcut.id === id)?.keys[index];
   return key ? keyText(key, mac) : "";
 }
 
@@ -274,6 +278,13 @@ export function helpSections(mac = onMac): HelpSection[] {
         { label: m.treeToggle, keys: [m.clickGroup] },
         { label: m.treeRename, keys: [m.doubleClickGroup] },
         { label: m.menu, keys: [m.rightClick] },
+      ],
+    },
+    {
+      title: t.sections.panels,
+      rows: [
+        { label: m.panelMove, keys: [m.dragTab] },
+        { label: m.panelResize, keys: [m.dragBorder] },
       ],
     },
   ];

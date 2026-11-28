@@ -16,7 +16,7 @@ export const StatusBar: Component = () => {
         {t.selected}: {editor.selectionCount()}
       </span>
       <span>
-        {t.grid}: {editor.gridStep()} {strings.toolbar.gridStepUnit}
+        {t.grid}: {editor.gridStep()} {strings.topBar.gridStepUnit}
       </span>
       <Show when={editor.renderer() !== ""}>
         <span>

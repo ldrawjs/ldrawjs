@@ -44,7 +44,7 @@ Three layers, with dependencies in one direction only:
 |---|---|---|
 | `src/core/` | The model: parts, selection, undo history, LDraw files, the catalog, colours, and the arithmetic of editing. | nothing |
 | `src/viewport/` | The 3D view: rendering, the camera, finding the part under the cursor, dragging. | `core`, three.js |
-| `src/ui/` | Panels, the toolbar, keyboard shortcuts, file dialogs. | `core`, `viewport`, Solid |
+| `src/ui/` | Panels, the menus, keyboard shortcuts, file dialogs. | `core`, `viewport`, Solid |
 
 A few rules follow from this, and most review comments come back to them:
 

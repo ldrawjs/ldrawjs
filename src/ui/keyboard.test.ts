@@ -38,8 +38,10 @@ describe("how a key is written", () => {
   });
 
   it("gives a menu the key of the shortcut that does the same", () => {
-    expect(keyOf("group", false)).toBe("Ctrl+G");
-    expect(keyOf("selectAll", true)).toBe("⌘A");
+    expect(keyOf("group", 0, false)).toBe("Ctrl+G");
+    expect(keyOf("selectAll", 0, true)).toBe("⌘A");
+    // Where each key of a shortcut does something of its own, a menu item names its own.
+    expect([keyOf("turn", 0, false), keyOf("turn", 1, false)]).toEqual(["←", "→"]);
   });
 });
 

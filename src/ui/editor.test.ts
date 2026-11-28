@@ -15,7 +15,7 @@ import {
 } from "../core";
 import { createEditor, type Editor } from "./editor";
 import { handleKey } from "./keyboard";
-import { selectionMenu, type MenuItem } from "./menu";
+import { editMenu, fileMenu, helpMenu, selectionMenu, type MenuItem } from "./menu";
 
 /** A catalog with two parts, one of which used to go by another id. */
 const catalog = parseCatalog({
@@ -681,8 +681,8 @@ describe("groups", () => {
       Duplicate: { enabled: false },
       Hide: { enabled: false },
       Delete: { enabled: false },
-      "Select all": { enabled: true },
-      "Show all": { enabled: false },
+      "Select All": { enabled: true },
+      "Show All": { enabled: false },
     });
     expect(menu().Rename).toBeUndefined();
 
@@ -697,9 +697,70 @@ describe("groups", () => {
 
     menu().Hide!.run();
     expect(document.hidden.size).toBe(2);
-    expect(menu()["Show all"]!.enabled).toBe(true);
-    menu()["Show all"]!.run();
+    expect(menu()["Show All"]!.enabled).toBe(true);
+    menu()["Show All"]!.run();
     expect(document.hidden.size).toBe(0);
+    dispose();
+  });
+});
+
+describe("the menus of the top bar", () => {
+  type Entry = Exclude<MenuItem, "separator">;
+  const entries = (items: MenuItem[]) => items.filter((item): item is Entry => item !== "separator");
+  const entry = (items: MenuItem[], label: string) => entries(items).find((item) => item.label === label)!;
+
+  it("File runs the file actions", () => {
+    const calls: string[] = [];
+    const files = {
+      newModel: () => void calls.push("new"),
+      open: async () => void calls.push("open"),
+      openFile: async () => void calls.push("openFile"),
+      save: async () => void calls.push("save"),
+      saveAs: async () => void calls.push("saveAs"),
+      openDefault: async () => void calls.push("openDefault"),
+    };
+    for (const item of entries(fileMenu(files))) item.run();
+    expect(calls).toEqual(["new", "open", "save", "saveAs"]);
+  });
+
+  it("Edit greys out what cannot be done, and does the rest", () => {
+    const { editor, document, dispose } = setup();
+    lookFrom(editor, FRONT);
+    let menu = editMenu(editor);
+    for (const label of ["Undo", "Redo", "Turn Left", "Turn Right", "Duplicate", "Delete", "Group"]) {
+      expect(entry(menu, label).enabled, label).toBe(false);
+    }
+
+    const a = document.addPart({ part: "3001", color: 4 });
+    document.addPart({ part: "3001", color: 4 });
+    editor.select([a.id], "replace");
+    menu = editMenu(editor);
+    expect(entry(menu, "Undo").enabled).toBe(true);
+    expect(entry(menu, "Turn Left").enabled).toBe(true);
+    // The two arrows turn opposite ways, and each item names its own.
+    expect(entry(menu, "Turn Left").shortcut).toBe("←");
+    expect(entry(menu, "Turn Right").shortcut).toBe("→");
+
+    entry(menu, "Turn Left").run();
+    expect(document.parts[0]!.rotation).toEqual(quarterTurns("y", -1));
+    entry(editMenu(editor), "Undo").run();
+    expect(document.parts[0]!.rotation).toEqual(IDENTITY_ROTATION);
+    expect(entry(editMenu(editor), "Redo").enabled).toBe(true);
+
+    // Renaming a group belongs to the menu at the cursor, not here.
+    entry(editMenu(editor), "Select All").run();
+    entry(editMenu(editor), "Group").run();
+    expect(document.groups).toHaveLength(1);
+    expect(entries(selectionMenu(editor)).some((item) => item.label === "Rename")).toBe(true);
+    expect(entries(editMenu(editor)).some((item) => item.label === "Rename")).toBe(false);
+    dispose();
+  });
+
+  it("Help opens the page of shortcuts", () => {
+    const { editor, dispose } = setup();
+    entries(helpMenu(editor))[0]!.run();
+    flush();
+    expect(editor.helpOpen()).toBe(true);
     dispose();
   });
 });

@@ -31,7 +31,9 @@ export const ContextMenu: Component<{ request: MenuRequest; onClose: () => void 
   onSettled(() => {
     const close = () => props.onClose();
     const onPointerDown = (event: PointerEvent) => {
-      if (!(event.target instanceof Node) || !menu?.contains(event.target)) close();
+      if (!(event.target instanceof Node)) return close();
+      // What the menu hangs from decides for itself what a press on it does.
+      if (!menu?.contains(event.target) && !props.request.anchor?.contains(event.target)) close();
     };
     /** Moves the keyboard's place in the menu, skipping what is greyed out. */
     const step = (by: 1 | -1) => {
@@ -46,6 +48,8 @@ export const ContextMenu: Component<{ request: MenuRequest; onClose: () => void 
       event.stopPropagation();
       if (event.key === "ArrowDown") step(1);
       else if (event.key === "ArrowUp") step(-1);
+      else if (event.key === "ArrowRight") props.request.step?.(1);
+      else if (event.key === "ArrowLeft") props.request.step?.(-1);
       else if (event.key === "Escape" || event.key === "Tab") close();
       // Enter and Space are left alone: they press the item the keyboard is on.
       else if (event.key === "Enter" || event.key === " ") return;
@@ -67,7 +71,7 @@ export const ContextMenu: Component<{ request: MenuRequest; onClose: () => void 
 
   return (
     <div
-      class="context-menu"
+      class={["context-menu", { ticks: props.request.items.some((item) => item !== "separator" && item.checked !== undefined) }]}
       role="menu"
       aria-label={strings.menu.label}
       tabindex="-1"
@@ -81,14 +85,16 @@ export const ContextMenu: Component<{ request: MenuRequest; onClose: () => void 
             {(entry) => (
               <button
                 type="button"
-                role="menuitem"
+                role={entry().checked === undefined ? "menuitem" : "menuitemcheckbox"}
+                aria-checked={entry().checked === undefined ? undefined : entry().checked ? "true" : "false"}
                 disabled={!entry().enabled}
                 onClick={() => {
                   props.onClose();
                   entry().run();
                 }}
               >
-                <span>{entry().label}</span>
+                <span class="menu-tick">{entry().checked ? "✓" : ""}</span>
+                <span class="menu-label">{entry().label}</span>
                 <kbd>{entry().shortcut ?? ""}</kbd>
               </button>
             )}

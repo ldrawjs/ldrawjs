@@ -5,23 +5,37 @@
 export const strings = {
   appName: "ldrawjs studio",
 
-  toolbar: {
-    file: "File",
-    newModel: "New",
-    open: "Open",
-    save: "Save",
-    saveAs: "Save as",
-    edit: "Edit",
-    undo: "Undo",
-    redo: "Redo",
-    duplicate: "Duplicate",
-    delete: "Delete",
-    turn: "Turn",
-    turnLeft: "Turn left",
-    turnRight: "Turn right",
+  topBar: {
+    menus: {
+      file: "File",
+      edit: "Edit",
+      window: "Window",
+      help: "Help",
+    },
+    file: {
+      newModel: "New",
+      open: "Open…",
+      save: "Save",
+      saveAs: "Save As…",
+    },
+    edit: {
+      undo: "Undo",
+      redo: "Redo",
+      turnLeft: "Turn Left",
+      turnRight: "Turn Right",
+    },
+    help: {
+      shortcuts: "Keyboard and Mouse",
+    },
     grid: "Grid",
     gridStepUnit: "LDU",
-    help: "Help",
+  },
+
+  docks: {
+    fold: "Fold up",
+    unfold: "Unfold",
+    close: "Close",
+    resetLayout: "Reset Layout",
   },
 
   parts: {
@@ -98,8 +112,8 @@ export const strings = {
     duplicate: "Duplicate",
     hide: "Hide",
     delete: "Delete",
-    selectAll: "Select all",
-    showAll: "Show all",
+    selectAll: "Select All",
+    showAll: "Show All",
   },
 
   help: {
@@ -114,6 +128,7 @@ export const strings = {
       help: "Help",
       mouse: "Mouse, in the 3D view",
       tree: "Mouse, in the model list",
+      panels: "Mouse, on the panels",
     },
     keys: {
       open: "Open a model",
@@ -154,6 +169,10 @@ export const strings = {
       zoom: "Zoom towards the cursor",
       treeToggle: "Close the group, or open it",
       treeRename: "Rename the group",
+      dragTab: "Drag a tab",
+      dragBorder: "Drag a border",
+      panelMove: "Move the panel: in with other tabs, or above or below a panel",
+      panelResize: "Make the panels on either side of it larger or smaller",
     },
   },
 

@@ -8,13 +8,11 @@ import { createEditor, EditorContext } from "./editor";
 import { createFileActions, FilesContext } from "./files";
 import { handleKey } from "./keyboard";
 import { MenuContext, type MenuActions, type MenuRequest } from "./menu";
-import { ColorsPanel } from "./panels/ColorsPanel";
-import { ModelPanel } from "./panels/ModelPanel";
-import { PartsPanel } from "./panels/PartsPanel";
-import { PropertiesPanel } from "./panels/PropertiesPanel";
+import { DockDragOverlay, DockView } from "./panels/Docks";
 import { StatusBar } from "./panels/StatusBar";
-import { Toolbar } from "./panels/Toolbar";
+import { TopBar } from "./panels/TopBar";
 import { ViewportPanel } from "./panels/ViewportPanel";
+import { createWorkspace, WorkspaceContext } from "./workspace";
 
 /**
  * The application shell: lays out the panels around the 3D view.
@@ -29,10 +27,16 @@ export const App: Component<{ library: Library }> = (props) => {
   if (import.meta.env.DEV) Object.assign(globalThis, { studio: editor });
 
   const files = createFileActions(editor);
+  // Where the panels are docked; remembered by this browser.
+  const workspace = createWorkspace();
 
   // One menu at a time, wherever it was asked for.
   const [menu, setMenu] = createSignal<MenuRequest | null>(null);
-  const menus: MenuActions = { open: (request) => void setMenu(request), close: () => void setMenu(null) };
+  const menus: MenuActions = {
+    open: (request) => void setMenu(request),
+    close: () => void setMenu(null),
+    owner: () => menu()?.owner ?? null,
+  };
 
   // Bring back the model from last time, and keep a copy of this one as it changes.
   // On a first visit there is nothing to bring back, and the example model is shown instead.
@@ -63,40 +67,37 @@ export const App: Component<{ library: Library }> = (props) => {
     <EditorContext value={editor}>
       <MenuContext value={menus}>
         <FilesContext value={files}>
-          <div
-            class="app"
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={onDrop}
-            // This is an application, not a page: the browser's menu (Back, Reload, View Source)
-            // has no place in it. Fields keep theirs, for copy and paste.
-            onContextMenu={(event) => {
-              if (!(event.target instanceof Element) || !event.target.closest("input, textarea")) {
-                event.preventDefault();
-              }
-            }}
-          >
-            <div class="area-toolbar">
-              <Toolbar />
+          <WorkspaceContext value={workspace}>
+            <div
+              class="app"
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={onDrop}
+              // This is an application, not a page: the browser's menu (Back, Reload, View Source)
+              // has no place in it. Fields keep theirs, for copy and paste.
+              onContextMenu={(event) => {
+                if (!(event.target instanceof Element) || !event.target.closest("input, textarea")) {
+                  event.preventDefault();
+                }
+              }}
+            >
+              <TopBar />
+              <div class="workspace">
+                <DockView side="left" />
+                <div class="area-viewport">
+                  <ViewportPanel />
+                </div>
+                <DockView side="right" />
+                <DockDragOverlay />
+              </div>
+              <div class="area-status">
+                <StatusBar />
+              </div>
             </div>
-            <aside class="area-left">
-              <PartsPanel />
-            </aside>
-            <div class="area-viewport">
-              <ViewportPanel />
-            </div>
-            <aside class="area-right">
-              <ColorsPanel />
-              <ModelPanel />
-              <PropertiesPanel />
-            </aside>
-            <div class="area-status">
-              <StatusBar />
-            </div>
-          </div>
-          <Show when={menu()}>{(request) => <ContextMenu request={request()} onClose={menus.close} />}</Show>
-          <Show when={editor.helpOpen()}>
-            <HelpPage onClose={() => editor.showHelp(false)} />
-          </Show>
+            <Show when={menu()}>{(request) => <ContextMenu request={request()} onClose={menus.close} />}</Show>
+            <Show when={editor.helpOpen()}>
+              <HelpPage onClose={() => editor.showHelp(false)} />
+            </Show>
+          </WorkspaceContext>
         </FilesContext>
       </MenuContext>
     </EditorContext>
