@@ -33,13 +33,14 @@ export function moveChanges(parts: readonly PartInstance[], delta: Vec3): Map<st
   return changes;
 }
 
-/** Copies of the parts, moved by `delta`, ready to be added to the document. */
+/** Copies of the parts, moved by `delta`, ready to be added to the document. Each stays in its original's group. */
 export function copiesOf(parts: readonly PartInstance[], delta: Vec3): NewPart[] {
   return parts.map((part) => ({
     part: part.part,
     color: part.color,
     position: cleanVec(add(part.position, delta)),
     rotation: part.rotation,
+    ...(part.group === undefined ? {} : { group: part.group }),
   }));
 }
 

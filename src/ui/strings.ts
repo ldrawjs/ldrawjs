@@ -84,6 +84,21 @@ export const strings = {
     show: "Show",
     showAll: "Show all",
     hidden: "hidden",
+    /** What a new group is called; the number counts up. */
+    newGroup: "Group 1",
+    groupName: "Group name",
+  },
+
+  menu: {
+    label: "Menu",
+    rename: "Rename",
+    group: "Group",
+    ungroup: "Ungroup",
+    duplicate: "Duplicate",
+    hide: "Hide",
+    delete: "Delete",
+    selectAll: "Select all",
+    showAll: "Show all",
   },
 
   properties: {

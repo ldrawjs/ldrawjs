@@ -2,11 +2,13 @@ import { createEffect, createSignal, onSettled, Show, useContext, type Component
 
 import { Viewport } from "../../viewport";
 import { EditorContext } from "../editor";
+import { MenuContext, selectionMenu } from "../menu";
 import { strings } from "../strings";
 
 /** Hosts the canvas. Everything drawn in it belongs to the viewport layer. */
 export const ViewportPanel: Component = () => {
   const editor = useContext(EditorContext);
+  const menu = useContext(MenuContext);
   const [state, setState] = createSignal<"starting" | "ready" | "failed">("starting");
   // The viewport itself, once the graphics device is ready.
   const [viewport, setViewport] = createSignal<Viewport | null>(null);
@@ -39,9 +41,16 @@ export const ViewportPanel: Component = () => {
       document: editor.document,
       library: editor.library,
       onError: editor.setMessage,
-      onSelect: editor.select,
+      // A click on a part of a group selects the group.
+      onSelect: editor.pick,
       onPlace: editor.placeAt,
       onMove: editor.moveBy,
+      onMenu: ({ partId, x, y }) => {
+        // A right click on a part that is not selected is about that part; anywhere
+        // else it is about the selection as it stands.
+        if (partId && !editor.document.selection.has(partId)) editor.pick([partId], "replace");
+        menu.open({ x, y, items: selectionMenu(editor) });
+      },
       // `?renderer=webgl` in the address: a way around a misbehaving WebGPU driver.
       forceWebGL: new URLSearchParams(location.search).get("renderer") === "webgl",
     }).then(

@@ -2,6 +2,7 @@ import { createContext, createSignal, onSettled, type Accessor } from "solid-js"
 
 import {
   copiesOf,
+  copyWholeGroups,
   IDENTITY_ROTATION,
   moveChanges,
   parseModel,
@@ -18,11 +19,16 @@ import {
   type EditorDocument,
   type Library,
   type Matrix3,
+  type PartGroup,
   type PartInstance,
   type PointXZ,
   type Vec3,
+  wholeGroups,
+  withWholeGroups,
 } from "../core";
 import { multiply } from "../core/geometry";
+import { groupParts } from "../core/groups";
+import { strings } from "./strings";
 
 /** Horizontal grid steps, in LDU. 20 is one stud. */
 export const GRID_STEPS = [20, 10, 5, 1] as const;
@@ -75,6 +81,8 @@ export interface Editor {
 
   /** Reactive views of the document. */
   readonly parts: Accessor<readonly PartInstance[]>;
+  /** The groups the parts are in. */
+  readonly groups: Accessor<readonly PartGroup[]>;
   readonly selection: Accessor<ReadonlySet<string>>;
   /** Parts that are in the model but not shown. */
   readonly hidden: Accessor<ReadonlySet<string>>;
@@ -112,6 +120,14 @@ export interface Editor {
   /** The latest thing worth telling the user; empty when there is nothing. */
   readonly message: Accessor<string>;
   setMessage(message: string): void;
+  /** The groups shown closed in the model tree. */
+  readonly collapsed: Accessor<ReadonlySet<string>>;
+  /** Closes an open group in the model tree, or opens a closed one. */
+  toggleCollapsed(group: string): void;
+  /** The group whose name is being typed in the model tree, if any. */
+  readonly renaming: Accessor<string | null>;
+  /** Starts typing a new name for a group, or stops (null) without changing it. */
+  startRename(group: string | null): void;
 
   /** The parts catalog, once it has loaded; null until then, or if it cannot be. */
   readonly catalog: Accessor<Catalog | null>;
@@ -137,9 +153,25 @@ export interface Editor {
 
   /** Adds the picked part to the model at a position (LDU). */
   placeAt(position: Vec3): void;
-  /** Changes the selection: what was clicked or enclosed in the 3D view. */
+  /** Changes the selection to exactly the parts named, added or flipped. */
   select(ids: readonly string[], mode: SelectMode): void;
+  /**
+   * Changes the selection as a click or a dragged rectangle in the 3D view
+   * does: a part in a group brings the whole of its outermost group along.
+   */
+  pick(ids: readonly string[], mode: SelectMode): void;
   selectAll(): void;
+  /** Puts the selected parts in a new group. */
+  group(): void;
+  /** Takes apart the groups that are selected whole. */
+  ungroup(): void;
+  /** Whether there is anything for `group` and `ungroup` to do. Not reactive: ask when it matters. */
+  canGroup(): boolean;
+  canUngroup(): boolean;
+  /** The one group that is exactly the selection, if the selection is that. */
+  selectedGroup(): PartGroup | null;
+  /** Gives a group the name typed for it, and stops renaming. */
+  renameGroup(group: string, name: string): void;
   /** Moves the selected parts by an amount (LDU). */
   moveBy(delta: Vec3): void;
   /** Moves the selected parts one grid step, in a direction as seen on screen. */
@@ -161,6 +193,7 @@ export interface Editor {
   setRotation(rotation: Matrix3): void;
   /** Hides or shows parts in the 3D view. Not part of the model, and not undoable. */
   setHidden(ids: readonly string[], hidden: boolean): void;
+  hideSelection(): void;
   showAll(): void;
   undo(): void;
   redo(): void;
@@ -176,6 +209,9 @@ export interface Editor {
  */
 export function createEditor(document: EditorDocument, library: Library): Editor {
   const [parts, setParts] = createSignal(document.parts);
+  const [groups, setGroups] = createSignal(document.groups);
+  const [collapsed, setCollapsed] = createSignal<ReadonlySet<string>>(new Set());
+  const [renaming, setRenaming] = createSignal<string | null>(null);
   const [selection, setSelection] = createSignal(document.selection);
   const [hidden, setHidden] = createSignal(document.hidden);
   const [catalog, setCatalog] = createSignal<Catalog | null>(null);
@@ -215,6 +251,7 @@ export function createEditor(document: EditorDocument, library: Library): Editor
 
   const refresh = () => {
     setParts(document.parts);
+    setGroups(document.groups);
     setSelection(document.selection);
     setHidden(document.hidden);
     setPartCount(document.parts.length);
@@ -249,6 +286,8 @@ export function createEditor(document: EditorDocument, library: Library): Editor
 
   const moveBy = (delta: Vec3) => document.updateParts(moveChanges(selected(), delta));
 
+  const selectedWholeGroups = () => wholeGroups(document.parts, document.groups, document.selection);
+
   /** Changes the one selected part; with none or several selected there is no "the part". */
   const updateOnly = (change: { position?: Vec3; rotation?: Matrix3 }) => {
     const chosen = selected();
@@ -259,6 +298,7 @@ export function createEditor(document: EditorDocument, library: Library): Editor
     document,
     library,
     parts,
+    groups,
     selection,
     hidden,
     catalog,
@@ -282,7 +322,7 @@ export function createEditor(document: EditorDocument, library: Library): Editor
       const catalog = await library.loadCatalog().catch(() => null);
       const parts = catalog ? resolveAliases(parsed.parts, catalog.aliases) : parsed.parts;
       const known = catalog ? new Set(catalog.parts.map((part) => part.id)) : null;
-      document.replace({ name: parsed.name, preamble: parsed.preamble, parts });
+      document.replace({ name: parsed.name, preamble: parsed.preamble, parts, groups: parsed.groups });
       return {
         name: parsed.name,
         parts: parts.length,
@@ -293,7 +333,7 @@ export function createEditor(document: EditorDocument, library: Library): Editor
     },
     restoreModel: (name, text, saved) => {
       const parsed = parseModel(text, name);
-      document.replace({ name, preamble: parsed.preamble, parts: parsed.parts, saved });
+      document.replace({ name, preamble: parsed.preamble, parts: parsed.parts, groups: parsed.groups, saved });
     },
     modelText: () => serializeModel(document),
     markSaved: (name) => document.markSaved(name),
@@ -325,6 +365,27 @@ export function createEditor(document: EditorDocument, library: Library): Editor
     setRenderer: (next) => void setRenderer(next),
     message,
     setMessage: (next) => void setMessage(next),
+    collapsed,
+    toggleCollapsed: (group) =>
+      void setCollapsed((previous) => {
+        const next = new Set(previous);
+        if (!next.delete(group)) next.add(group);
+        return next;
+      }),
+    renaming,
+    startRename: (group) => {
+      if (group !== null) {
+        // The group has to be in sight to be renamed: open whatever it is inside.
+        const byId = new Map(document.groups.map((candidate) => [candidate.id, candidate]));
+        const around = new Set<string>();
+        for (let outer = byId.get(group)?.parent; outer !== undefined && !around.has(outer); ) {
+          around.add(outer);
+          outer = byId.get(outer)?.parent;
+        }
+        setCollapsed((previous) => new Set([...previous].filter((id) => !around.has(id))));
+      }
+      setRenaming(group);
+    },
 
     connectView: (info) => {
       view = info;
@@ -346,7 +407,36 @@ export function createEditor(document: EditorDocument, library: Library): Editor
       }
       document.setSelection(next);
     },
+    pick: (ids, mode) => {
+      const whole = withWholeGroups(document.parts, document.groups, ids);
+      if (mode === "replace") return document.setSelection(whole);
+      const next = new Set(document.selection);
+      // A click on a selected part of a group takes the whole group out again.
+      const remove = mode === "toggle" && ids.length > 0 && ids.every((id) => next.has(id));
+      for (const id of whole) {
+        if (remove) next.delete(id);
+        else next.add(id);
+      }
+      document.setSelection(next);
+    },
     selectAll: () => document.setSelection(document.parts.map((part) => part.id)),
+    group: () => void document.groupParts(document.selection, strings.model.newGroup),
+    ungroup: () => document.ungroup(selectedWholeGroups().map((group) => group.id)),
+    canGroup: () =>
+      groupParts(document.parts, document.groups, document.selection, { id: "", name: "" }) !== null,
+    canUngroup: () => selectedWholeGroups().length > 0,
+    selectedGroup: () => {
+      const whole = selectedWholeGroups();
+      const group = whole.length === 1 ? whole[0]! : null;
+      if (!group) return null;
+      // Every selected part has to be in it, not just all of its parts selected.
+      const all = selected().every((part) => isInside(document.groups, part.group, group.id));
+      return all ? group : null;
+    },
+    renameGroup: (group, name) => {
+      document.renameGroup(group, name);
+      setRenaming(null);
+    },
     moveBy,
     nudge: (direction) => {
       if (direction === "up") return moveBy([0, -VERTICAL_STEP, 0]);
@@ -368,15 +458,21 @@ export function createEditor(document: EditorDocument, library: Library): Editor
       const originals = selected();
       if (originals.length === 0) return;
       const { right } = axes();
-      const copies = copiesOf(originals, [right.x * now.step, 0, right.z * now.step]);
+      // A group copied whole gets a copy of its own; other copies join their original's group.
+      const { groups, copyOf } = copyWholeGroups(document.parts, document.groups, document.selection);
+      const copies = copiesOf(originals, [right.x * now.step, 0, right.z * now.step]).map((copy) => {
+        const group = copy.group === undefined ? undefined : copyOf.get(copy.group);
+        return group === undefined ? copy : { ...copy, group };
+      });
       document.edit(() => {
-        document.setSelection(copies.map((copy) => document.addPart(copy).id));
+        document.setSelection(document.insert({ parts: copies, groups }).map((copy) => copy.id));
       });
     },
     deleteSelection: () => document.removeParts(document.selection),
     setPosition: (position) => updateOnly({ position }),
     setRotation: (rotation) => updateOnly({ rotation }),
     setHidden: (ids, hide) => document.setHidden(ids, hide),
+    hideSelection: () => document.setHidden([...document.selection], true),
     showAll: () => document.showAll(),
     undo: () => void document.undo(),
     redo: () => void document.redo(),
@@ -389,6 +485,16 @@ export function createEditor(document: EditorDocument, library: Library): Editor
       }
     },
   };
+}
+
+/** Whether the group `id` is `wanted` or sits somewhere inside it. */
+function isInside(groups: readonly PartGroup[], id: string | undefined, wanted: string): boolean {
+  const byId = new Map(groups.map((group) => [group.id, group]));
+  for (let hops = 0; id !== undefined && hops < 64; hops++) {
+    if (id === wanted) return true;
+    id = byId.get(id)?.parent;
+  }
+  return false;
 }
 
 /** Provided once by the app shell; every panel reads the editor from here. */

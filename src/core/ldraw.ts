@@ -6,13 +6,19 @@
  * as text and written back in the same place: the header becomes the model's
  * preamble, and any other line stays attached to the part it followed.
  *
+ * Groups are the one exception. LDraw itself has no way to write them, so
+ * they are stored the way LeoCAD stores them, which LeoCAD can then read:
+ * `0 !LEOCAD GROUP BEGIN <name>` before the parts of a group and
+ * `0 !LEOCAD GROUP END` after them, one pair inside another for a group
+ * inside a group. A group is told apart by its name.
+ *
  * An `.mpd` file can hold several models that refer to each other. The
  * editor has no sub-models, so they are merged into one flat list of parts
  * on the way in, each part ending up where the nesting put it.
  */
 
 import { add, clean, multiply, rotate } from "./geometry";
-import type { Matrix3, NewPart, PartInstance, Vec3 } from "./model";
+import type { Matrix3, NewPart, PartGroup, PartInstance, Vec3 } from "./model";
 
 /** What opening a file gives. */
 export interface ParsedModel {
@@ -20,6 +26,8 @@ export interface ParsedModel {
   readonly name: string;
   readonly preamble: readonly string[];
   readonly parts: readonly NewPart[];
+  /** The groups the parts are in; a part names its group by the id given here. */
+  readonly groups: readonly PartGroup[];
   /** How many references to sub-models were merged in. */
   readonly mergedSubmodels: number;
   /** Lines inside sub-models that could not be kept (anything but parts). */
@@ -88,6 +96,9 @@ function splitModels(lines: string[]): { name: string | null; lines: string[] }[
   return models;
 }
 
+const GROUP_BEGIN = /^\s*0\s+!LEOCAD\s+GROUP\s+BEGIN\s+(.+?)\s*$/;
+const GROUP_END = /^\s*0\s+!LEOCAD\s+GROUP\s+END\b/;
+
 /** Reads the text of a model file. `fileName` names it if the file does not name itself. */
 export function parseModel(text: string, fileName: string): ParsedModel {
   const lines = text.replace(/^﻿/, "").split(/\r\n|\r|\n/);
@@ -102,6 +113,9 @@ export function parseModel(text: string, fileName: string): ParsedModel {
 
   const preamble: string[] = [];
   const parts: { part: NewPart; trailing: string[] }[] = [];
+  const groups = new Map<string, PartGroup>();
+  /** The groups the line being read is inside, the innermost last. */
+  const open: PartGroup[] = [];
   let mergedSubmodels = 0;
   let droppedLines = 0;
 
@@ -137,6 +151,8 @@ export function parseModel(text: string, fileName: string): ParsedModel {
         color: reference.color,
         position: reference.position,
         rotation: reference.rotation,
+        // Everything a sub-model brings in belongs to the group its reference is in.
+        ...(open.length > 0 ? { group: open.at(-1)!.id } : {}),
       },
       trailing: [],
     });
@@ -144,8 +160,21 @@ export function parseModel(text: string, fileName: string): ParsedModel {
 
   for (const line of main.lines) {
     const reference = parseReference(line);
+    const begin = reference ? null : GROUP_BEGIN.exec(line);
     if (reference) {
       place(reference, 0);
+    } else if (begin) {
+      const name = begin[1]!;
+      let group = groups.get(name);
+      if (!group) {
+        // Where a group is first met decides what it is inside.
+        const parent = open.at(-1)?.id;
+        group = { id: `g${groups.size + 1}`, name, ...(parent === undefined ? {} : { parent }) };
+        groups.set(name, group);
+      }
+      open.push(group);
+    } else if (GROUP_END.test(line)) {
+      open.pop();
     } else if (parts.length === 0) {
       preamble.push(line);
     } else {
@@ -157,6 +186,7 @@ export function parseModel(text: string, fileName: string): ParsedModel {
     name: main.name ?? fileName,
     preamble,
     parts: parts.map(({ part, trailing }) => (trailing.length > 0 ? { ...part, trailing } : part)),
+    groups: [...groups.values()],
     mergedSubmodels,
     droppedLines,
   };
@@ -190,13 +220,42 @@ function formatColor(code: number): string {
 export function serializeModel(model: {
   readonly preamble: readonly string[];
   readonly parts: readonly PartInstance[];
+  readonly groups?: readonly PartGroup[];
 }): string {
   const lines: string[] = [...model.preamble];
+  const groups = new Map((model.groups ?? []).map((group) => [group.id, group]));
+  /** The groups a part is in, the outermost first. */
+  const groupsAround = (part: PartInstance): PartGroup[] => {
+    const chain: PartGroup[] = [];
+    let group = part.group === undefined ? undefined : groups.get(part.group);
+    while (group && !chain.includes(group)) {
+      chain.unshift(group);
+      group = group.parent === undefined ? undefined : groups.get(group.parent);
+    }
+    return chain;
+  };
+  /** The groups that have been begun and not yet ended. */
+  const open: PartGroup[] = [];
+  /** Ends and begins groups until the open ones are exactly `wanted`. */
+  const enter = (wanted: readonly PartGroup[]) => {
+    let shared = 0;
+    while (shared < open.length && shared < wanted.length && open[shared] === wanted[shared]) shared++;
+    while (open.length > shared) {
+      open.pop();
+      lines.push("0 !LEOCAD GROUP END");
+    }
+    for (const group of wanted.slice(shared)) {
+      open.push(group);
+      lines.push(`0 !LEOCAD GROUP BEGIN ${group.name}`);
+    }
+  };
   for (const part of model.parts) {
+    enter(groups.size > 0 ? groupsAround(part) : []);
     const numbers = [...part.position, ...part.rotation].map(formatNumber).join(" ");
     lines.push(`1 ${formatColor(part.color)} ${numbers} ${part.part.replace(/\//g, "\\")}.dat`);
     if (part.trailing) lines.push(...part.trailing);
   }
+  enter([]);
   // LDraw files use DOS line endings.
   return lines.join("\r\n") + "\r\n";
 }

@@ -27,6 +27,21 @@ export interface PartInstance {
    * are written back after the part, so that saving does not lose them.
    */
   readonly trailing?: readonly string[];
+  /** The id of the group the part is in, if it is in one: the innermost. */
+  readonly group?: string;
+}
+
+/**
+ * Parts that are kept together: clicking one in the 3D view selects them
+ * all. Groups are immutable, like parts.
+ */
+export interface PartGroup {
+  /** Unique within the document. Not stored in LDraw files, which go by the name. */
+  readonly id: string;
+  /** Unique among the groups of a model. */
+  readonly name: string;
+  /** The id of the group this one sits in, if it is inside one. */
+  readonly parent?: string;
 }
 
 /** What a caller supplies to place a part; the document assigns the id. */
@@ -36,4 +51,9 @@ export interface NewPart {
   readonly position?: Vec3;
   readonly rotation?: Matrix3;
   readonly trailing?: readonly string[];
+  /**
+   * The group to put the part in: one that comes with it (see
+   * `ModelContent.groups`) or one already in the document.
+   */
+  readonly group?: string;
 }
