@@ -55,8 +55,8 @@ export interface ViewInfo {
   boxOf(part: string): Box | null;
   /** The direction the camera looks in, on the ground plane. */
   viewDirection(): PointXZ;
-  /** Slides the floor across the screen: steps to the right, and steps away from the viewer. */
-  slide(right: number, away: number): void;
+  /** Slides the floor, and the model with it, one step in a direction of the model's (LDraw's axes). */
+  slide(direction: Vec3): void;
 }
 
 /** What became of a model file when it was opened. */
@@ -186,10 +186,12 @@ export interface Editor {
   /** Moves the selected parts one snap step, in a direction as seen on screen. */
   nudge(direction: Nudge): void;
   /**
-   * Slides the floor, and the model with it, one step across the screen. No
-   * part moves: it is the camera that goes the other way.
+   * Slides the floor, and the model with it, one step the way `nudge` would
+   * take a part: left or right along the floor axis nearest to the screen's,
+   * or straight up or down. No part moves: it is the camera that goes the
+   * other way.
    */
-  slideFloor(direction: Exclude<Nudge, "up" | "down">): void;
+  slideFloor(direction: Exclude<Nudge, "forward" | "back">): void;
   /**
    * Turns the selected parts a quarter turn about the vertical axis, or the
    * part being placed if there is one: to the left (1), which is
@@ -468,9 +470,13 @@ export function createEditor(document: EditorDocument, library: Library): Editor
       moveBy([along.x * sign * now.step, 0, along.z * sign * now.step]);
     },
     slideFloor: (direction) => {
-      const sign = direction === "forward" || direction === "right" ? 1 : -1;
-      if (direction === "left" || direction === "right") view?.slide(sign, 0);
-      else view?.slide(0, sign);
+      // LDraw's Y axis points down.
+      if (direction === "up") return view?.slide([0, -1, 0]);
+      if (direction === "down") return view?.slide([0, 1, 0]);
+      const { right } = axes();
+      const sign = direction === "right" ? 1 : -1;
+      // Adding zero turns a "minus zero" into a plain one.
+      view?.slide([right.x * sign + 0, 0, right.z * sign + 0]);
     },
     // LDraw's Y axis points down, so a positive turn about it is clockwise from above.
     turn: (direction) => rotate("y", -direction),

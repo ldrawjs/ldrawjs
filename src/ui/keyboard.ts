@@ -55,14 +55,14 @@ const onMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigat
  * the screen, W and S up and down. To move a part towards the viewer or
  * away, the view is turned until that way lies across the screen.
  *
- * With nothing selected the same keys slide the floor itself, the way each
- * one points on the screen: W away, and S back.
+ * With nothing selected the same keys do the same to the floor, and the
+ * model with it: A and D slide it along that axis, W and S raise and lower it.
  */
 const move =
-  (direction: Nudge) =>
+  (direction: Exclude<Nudge, "forward" | "back">) =>
   ({ editor }: KeyContext) => {
-    if (editor.document.selection.size > 0) return editor.nudge(direction);
-    editor.slideFloor(direction === "up" ? "forward" : direction === "down" ? "back" : direction);
+    if (editor.document.selection.size > 0) editor.nudge(direction);
+    else editor.slideFloor(direction);
   };
 
 const backspace: Key = { code: "Backspace", run: ({ editor }) => editor.deleteSelection() };

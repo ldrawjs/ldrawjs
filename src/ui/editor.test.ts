@@ -12,6 +12,7 @@ import {
   type CatalogPart,
   type Library,
   type PointXZ,
+  type Vec3,
 } from "../core";
 import { createEditor, type Editor } from "./editor";
 import { handleKey } from "./keyboard";
@@ -69,11 +70,11 @@ function setup(document = new EditorDocument()) {
 const ENGLISH: LanguageControl = { language: () => "en", current: () => "en", set: async () => {} };
 
 /** Stands in for the 3D view: every part is a 2 x 4, seen from a given side. */
-function lookFrom(editor: Editor, view: PointXZ, slides: [right: number, away: number][] = []) {
+function lookFrom(editor: Editor, view: PointXZ, slides: Vec3[] = []) {
   return editor.connectView({
     boxOf: () => BRICK_BOX,
     viewDirection: () => view,
-    slide: (right, away) => void slides.push([right, away]),
+    slide: (direction) => void slides.push(direction),
   });
 }
 
@@ -870,16 +871,21 @@ describe("keyboard shortcuts", () => {
     dispose();
   });
 
-  it("slide the floor with W A S D when nothing is selected", () => {
+  it("slide the floor with W A S D when nothing is selected, the way they would move a part", () => {
     const { editor, document, dispose } = setup();
-    const slides: [number, number][] = [];
+    const slides: Vec3[] = [];
     lookFrom(editor, FRONT, slides);
     const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
     const before = document.parts;
 
     for (const code of ["KeyW", "KeyA", "KeyS", "KeyD"]) expect(handleKey(editor, key(code))).toBe(true);
-    // Away, left, towards the viewer, right; and the model is as it was.
-    expect(slides).toEqual([[0, 1], [-1, 0], [0, -1], [1, 0]]);
+    // Up (LDraw's Y points down), left along X, down, right; and the model is as it was.
+    expect(slides).toEqual([
+      [0, -1, 0],
+      [-1, 0, 0],
+      [0, 1, 0],
+      [1, 0, 0],
+    ]);
     expect(document.parts).toBe(before);
 
     // With a selection the same keys are about the parts again.
@@ -887,10 +893,31 @@ describe("keyboard shortcuts", () => {
     handleKey(editor, key("KeyW"));
     expect(slides).toHaveLength(4);
     expect(document.parts[0]!.position).toEqual([0, -32, 0]);
-    // Up and down have nothing to do with the floor.
+    // Page Up and Page Down are for parts only.
     document.setSelection([]);
     handleKey(editor, key("PageUp"));
     expect(slides).toHaveLength(4);
+    dispose();
+  });
+
+  it("slide the floor left and right along the axis that runs across the screen, as parts go", () => {
+    const { editor, dispose } = setup();
+    const slides: Vec3[] = [];
+    const press = (view: PointXZ, code: string) => {
+      lookFrom(editor, view, slides);
+      handleKey(editor, key(code));
+      return slides.at(-1);
+    };
+
+    // A little off to one side it still goes along X, not at a slant.
+    expect(press({ x: 0.4, z: 1 }, "KeyD")).toEqual([1, 0, 0]);
+    // From the side, the axis across the screen is Z.
+    expect(press({ x: 1, z: 0.2 }, "KeyD")).toEqual([0, 0, -1]);
+    expect(press({ x: 1, z: 0.2 }, "KeyA")).toEqual([0, 0, 1]);
+    // From behind, right on the screen is the other way along X.
+    expect(press({ x: 0, z: -1 }, "KeyD")).toEqual([-1, 0, 0]);
+    // Up is up from wherever the model is seen.
+    expect(press({ x: 1, z: 0.2 }, "KeyW")).toEqual([0, -1, 0]);
     dispose();
   });
 

@@ -85,7 +85,7 @@ the list of what it cannot do yet is further down, and it is not short.
 | `↑` `↓` | Tip a quarter turn. |
 | `A` `D` | Move the selection one snap step to the left or right, as seen on screen, along whichever axis of the floor runs most nearly across it. Turn the view to move along the other. |
 | `W` `S`, or `PageUp` `PageDown` | Move the selection up or down by the height of a plate. |
-| `W` `A` `S` `D`, nothing selected | Slide the floor. |
+| `W` `A` `S` `D`, nothing selected | Move the floor, and the model with it, the same way: `A` `D` to the left or right along that axis, `W` `S` up or down. |
 | `Ctrl/Cmd + Z`, with `Shift` | Undo, redo. |
 | `Ctrl/Cmd + D` | Duplicate. |
 | `Ctrl/Cmd + G`, with `Shift` | Group, ungroup. |
