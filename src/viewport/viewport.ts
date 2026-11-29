@@ -43,6 +43,8 @@ import {
   type StudPoint,
   type Vec3,
 } from "../core";
+import { buildPart } from "./build";
+import type { CameraPose } from "./export-view";
 import { fromScenePosition, LDU, STUD, toSceneMatrix, toScenePosition } from "./ldraw-space";
 import { MaterialLibrary, type Look } from "./materials";
 import { PartCache, type PartPrimitive, type PartTemplate } from "./part-cache";
@@ -513,6 +515,15 @@ export class Viewport {
     return this.#boxes.get(part) ?? null;
   }
 
+  /** Where the camera is and what it looks at: for another view of the model to start from the same side. */
+  cameraPose(): CameraPose {
+    return {
+      position: this.#camera.position.toArray(),
+      target: this.#controls.target.toArray(),
+      fov: this.#camera.fov,
+    };
+  }
+
   /** The direction the camera looks in, on the ground plane (LDraw X and Z). */
   viewDirection(): PointXZ {
     const direction = this.#camera.getWorldDirection(new Vector3());
@@ -714,17 +725,7 @@ export class Viewport {
 
   /** The drawable objects of one part, in one colour and look. */
   #build(template: PartTemplate, color: number, look: Look): Group {
-    const body = new Group();
-    body.scale.setScalar(template.scale);
-    for (const primitive of template.primitives) {
-      const object =
-        primitive.kind === "edges"
-          ? new LineSegments2(primitive.geometry, this.#materials.edge(primitive.slot, color, look))
-          : new Mesh(primitive.geometry, this.#materials.surface(primitive.slot, color, look));
-      object.userData.primitive = primitive;
-      body.add(object);
-    }
-    return body;
+    return buildPart(template, this.#materials, color, look);
   }
 
   /** Swaps a placed part's materials to match whether it is selected. */

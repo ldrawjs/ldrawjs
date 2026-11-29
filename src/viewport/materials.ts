@@ -34,6 +34,8 @@ export class MaterialLibrary {
   readonly #surfaces = new Map<string, MeshStandardMaterial>();
   readonly #edges = new Map<string, Line2NodeMaterial>();
   readonly #highlight = new Color("#4c8dff");
+  /** How many times their usual width edge lines are drawn at. */
+  #edgeScale = 1;
 
   constructor(colors: ColorTable) {
     this.#colors = colors;
@@ -46,6 +48,18 @@ export class MaterialLibrary {
       if (key.endsWith(":selected")) material.emissive.copy(this.#highlight);
     }
     this.#edges.get("selected")?.color.copy(this.#highlight);
+  }
+
+  /**
+   * Draws edge lines so many times their usual width. Their width is in
+   * pixels of the screen, so a picture drawn larger than the screen shows it
+   * needs them wider to look the same.
+   */
+  setEdgeScale(scale: number): void {
+    this.#edgeScale = scale;
+    for (const [key, material] of this.#edges) {
+      material.linewidth = (key === "selected" ? SELECTED_EDGE_WIDTH : EDGE_WIDTH) * scale;
+    }
   }
 
   /** The material for a surface in one colour slot of a part placed in `partColor`. */
@@ -71,11 +85,15 @@ export class MaterialLibrary {
       // which all but disappears on a high-density screen.
       material =
         look === "selected"
-          ? new Line2NodeMaterial({ name: "selected:edge", color: this.#highlight, linewidth: SELECTED_EDGE_WIDTH })
+          ? new Line2NodeMaterial({
+              name: "selected:edge",
+              color: this.#highlight,
+              linewidth: SELECTED_EDGE_WIDTH * this.#edgeScale,
+            })
           : new Line2NodeMaterial({
               name: `ldraw:${code}:edge`,
               color: this.#colors.resolve(code).edge,
-              linewidth: EDGE_WIDTH,
+              linewidth: EDGE_WIDTH * this.#edgeScale,
             });
       this.#edges.set(key, material);
     }

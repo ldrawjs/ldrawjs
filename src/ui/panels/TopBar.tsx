@@ -33,7 +33,7 @@ export const TopBar: Component = () => {
   let bar: HTMLElement | undefined;
 
   const itemsOf = (id: MenuId): MenuItem[] => {
-    if (id === "file") return fileMenu(files);
+    if (id === "file") return fileMenu(files, editor);
     if (id === "edit") return editMenu(editor);
     if (id === "view") return viewMenu(colorMode, grid);
     if (id === "window") return windowMenu(workspace);

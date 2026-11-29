@@ -18,6 +18,7 @@ export const en = {
       open: "Open…",
       save: "Save",
       saveAs: "Save As…",
+      exportImage: "Export Image…",
     },
     edit: {
       undo: "Undo",
@@ -218,6 +219,7 @@ export const en = {
       open: "Open a model",
       save: "Save",
       saveAs: "Save as",
+      exportImage: "Export an image of the model",
       undo: "Undo",
       redo: "Redo",
       duplicate: "Duplicate the selection",
@@ -264,6 +266,60 @@ export const en = {
       panelMove: "Move the panel: in with other tabs, or above or below a panel",
       panelResize: "Make the panels on either side of it larger or smaller",
     },
+  },
+
+  exporter: {
+    title: "Export Image",
+    starting: "Starting the viewer…",
+    failed: "The viewer could not be started.",
+    hint: "Drag to turn the view. Right drag slides it, the wheel zooms.",
+    sections: {
+      model: "Model",
+      lighting: "Lighting",
+      camera: "Camera",
+      background: "Background",
+      output: "Output",
+    },
+    /** With parts selected, show those alone. */
+    selectionOnly: "Selected parts only",
+    edges: "Edge lines",
+    style: "Style",
+    /** Soft light from all round; one strong lamp; the same light on every face. */
+    lights: {
+      studio: "Studio",
+      sun: "Sun",
+      flat: "Flat",
+    },
+    brightness: "Brightness",
+    shadows: "Shadows",
+    /** The heading of each lamp, with its number after it: Light 1. */
+    lamp: "Light",
+    /** Whether a lamp is lit. */
+    lampOn: "On",
+    lens: "Lens",
+    depthOfField: "Depth of field",
+    /** How much what is out of focus is blurred. */
+    blur: "Blur",
+    /** Where the camera is focused: nearer or further than the middle of the model. */
+    focus: "Focus",
+    backgrounds: {
+      transparent: "Transparent",
+      white: "White",
+      gray: "Gray",
+      black: "Black",
+      custom: "Custom",
+    },
+    color: "Color",
+    size: "Size",
+    /** A size that is none of those listed. */
+    customSize: "Custom",
+    width: "Width",
+    height: "Height",
+    format: "Format",
+    /** Moves the camera so that all of the model is in the picture. */
+    fit: "Fit to Frame",
+    export: "Export",
+    exporting: "Exporting…",
   },
 
   properties: {

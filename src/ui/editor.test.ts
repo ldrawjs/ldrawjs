@@ -889,6 +889,34 @@ describe("the menus of the top bar", () => {
     expect(calls).toEqual(["new", "open", "save", "saveAs"]);
   });
 
+  it("File opens the image exporter, once there is a model to make a picture of", () => {
+    const { editor, document, dispose } = setup();
+    const files = {
+      newModel: () => {},
+      open: async () => {},
+      openFile: async () => {},
+      save: async () => {},
+      saveAs: async () => {},
+      openDefault: async () => {},
+    };
+    const exportImage = () => entry(fileMenu(files, editor), "Export Image…");
+    expect(exportImage().enabled).toBe(false);
+    expect(editor.exportOpen()).toBe(false);
+
+    document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    expect(exportImage().enabled).toBe(true);
+    exportImage().run();
+    flush();
+    expect(editor.exportOpen()).toBe(true);
+
+    editor.showExport(false);
+    flush();
+    expect(editor.exportOpen()).toBe(false);
+    // The exporter starts from where the 3D view's camera is, when the view can say.
+    expect(editor.viewCamera()).toBeNull();
+    dispose();
+  });
+
   it("Edit greys out what cannot be done, and does the rest", () => {
     const { editor, document, dispose } = setup();
     lookFrom(editor, FRONT);
@@ -1099,6 +1127,22 @@ describe("keyboard shortcuts", () => {
     expect(press({ x: 0, z: -1 }, "KeyD")).toEqual([-1, 0, 0]);
     // Up is up from wherever the model is seen.
     expect(press({ x: 1, z: 0.2 }, "KeyW")).toEqual([0, -1, 0]);
+    dispose();
+  });
+
+  it("open the image exporter with Ctrl or Cmd and E, when there is a model", () => {
+    const { editor, document, dispose } = setup();
+    // An empty model: the key is not taken, and is left to the browser.
+    expect(handleKey(editor, key("KeyE", { ctrlKey: true }))).toBe(false);
+    expect(editor.exportOpen()).toBe(false);
+
+    document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    expect(handleKey(editor, key("KeyE", { ctrlKey: true }))).toBe(true);
+    flush();
+    expect(editor.exportOpen()).toBe(true);
+    // E by itself is nothing.
+    editor.showExport(false);
+    expect(handleKey(editor, key("KeyE"))).toBe(false);
     dispose();
   });
 

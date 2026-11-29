@@ -86,6 +86,17 @@ const table = [
         id: "saveAs",
         keys: [{ code: "KeyS", command: true, shift: true, run: ({ files }) => (files ? void files.saveAs() : false) }],
       },
+      {
+        id: "exportImage",
+        keys: [
+          {
+            code: "KeyE",
+            command: true,
+            // Without a model there is nothing to make a picture of, and the key is left to the browser.
+            run: ({ editor }) => (editor.document.parts.length > 0 ? editor.showExport(true) : false),
+          },
+        ],
+      },
     ],
   },
   {

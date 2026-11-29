@@ -5,6 +5,7 @@ import { startAutosave } from "./autosave";
 import { ColorModeContext, createColorMode } from "./color-mode";
 import { AboutPage } from "./components/AboutPage";
 import { ContextMenu } from "./components/ContextMenu";
+import { ExportPage } from "./components/ExportPage";
 import { HelpPage } from "./components/HelpPage";
 import { createEditor, EditorContext } from "./editor";
 import { createFileActions, FilesContext } from "./files";
@@ -109,6 +110,9 @@ export const App: Component<{ library: Library; language: LanguageId }> = (props
                   <Show when={menu()}>{(request) => <ContextMenu request={request()} onClose={menus.close} />}</Show>
                   <Show when={editor.helpOpen()}>
                     <HelpPage onClose={() => editor.showHelp(false)} />
+                  </Show>
+                  <Show when={editor.exportOpen()}>
+                    <ExportPage onClose={() => editor.showExport(false)} />
                   </Show>
                   <Show when={editor.aboutOpen()}>
                     <AboutPage onClose={() => editor.showAbout(false)} />

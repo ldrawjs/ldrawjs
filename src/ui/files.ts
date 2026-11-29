@@ -57,7 +57,38 @@ function chooseWithInput(): Promise<File | null> {
 
 /** Hands the text to the browser as a file to download. */
 function download(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/x-ldraw" }));
+  downloadBlob(name, new Blob([text], { type: "application/x-ldraw" }));
+}
+
+/**
+ * Saves something that is not a model: a picture of one. Where the browser
+ * lets a page write files the user is asked where to; elsewhere it is
+ * downloaded. Says which it was, or null if the user closed the dialog.
+ */
+export async function saveBlob(blob: Blob, name: string, description: string): Promise<"saved" | "downloaded" | null> {
+  const pickers = window as unknown as PickerWindow;
+  if (!pickers.showSaveFilePicker) {
+    downloadBlob(name, blob);
+    return "downloaded";
+  }
+  const extension = name.slice(name.lastIndexOf("."));
+  try {
+    const target = await pickers.showSaveFilePicker({
+      suggestedName: name,
+      types: [{ description, accept: { [blob.type]: [extension] } }],
+    });
+    const writable = await target.createWritable();
+    await writable.write(blob);
+    await writable.close();
+    return "saved";
+  } catch (error) {
+    if (wasCancelled(error)) return null;
+    throw error;
+  }
+}
+
+function downloadBlob(name: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = name;

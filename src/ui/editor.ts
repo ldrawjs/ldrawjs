@@ -31,6 +31,7 @@ import {
 } from "../core";
 import { multiply } from "../core/geometry";
 import { groupParts } from "../core/groups";
+import type { CameraPose } from "../viewport";
 import { strings } from "./strings";
 
 /** The steps parts can be made to move and snap by across the floor, in LDU. 20 is one stud. */
@@ -60,6 +61,8 @@ export interface ViewInfo {
   viewDirection(): PointXZ;
   /** Slides the floor, and the model with it, one step in a direction of the model's (LDraw's axes). */
   slide(direction: Vec3): void;
+  /** Where the camera is and what it looks at, for another view to start from the same side. */
+  cameraPose?(): CameraPose;
 }
 
 /** What became of a model file when it was opened. */
@@ -146,6 +149,11 @@ export interface Editor {
   /** Whether the page that says what the app is, and which version, is up. */
   readonly aboutOpen: Accessor<boolean>;
   showAbout(open: boolean): void;
+  /** Whether the image exporter is up: a viewer of its own, over the editor. */
+  readonly exportOpen: Accessor<boolean>;
+  showExport(open: boolean): void;
+  /** Where the 3D view's camera is, if the view is up and can say. */
+  viewCamera(): CameraPose | null;
 
   /** The parts catalog, once it has loaded; null until then, or if it cannot be. */
   readonly catalog: Accessor<Catalog | null>;
@@ -259,6 +267,7 @@ export function createEditor(document: EditorDocument, library: Library): Editor
   const [renaming, setRenaming] = createSignal<string | null>(null);
   const [helpOpen, setHelpOpen] = createSignal(false);
   const [aboutOpen, setAboutOpen] = createSignal(false);
+  const [exportOpen, setExportOpen] = createSignal(false);
   const [selection, setSelection] = createSignal(document.selection);
   const [hidden, setHidden] = createSignal(document.hidden);
   const [catalog, setCatalog] = createSignal<Catalog | null>(null);
@@ -470,6 +479,9 @@ export function createEditor(document: EditorDocument, library: Library): Editor
     showHelp: (open) => void setHelpOpen(open),
     aboutOpen,
     showAbout: (open) => void setAboutOpen(open),
+    exportOpen,
+    showExport: (open) => void setExportOpen(open),
+    viewCamera: () => view?.cameraPose?.() ?? null,
 
     connectView: (info) => {
       view = info;

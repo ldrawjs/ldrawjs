@@ -105,14 +105,27 @@ export function selectionMenu(editor: Editor): MenuItem[] {
 }
 
 /** The File menu. */
-export function fileMenu(files: FileActions): MenuItem[] {
+export function fileMenu(files: FileActions, editor?: Editor): MenuItem[] {
   const t = strings.topBar.file;
+  // A picture needs something to be of.
+  const exporting: MenuItem[] = editor
+    ? [
+        "separator",
+        {
+          label: t.exportImage,
+          shortcut: keyOf("exportImage"),
+          enabled: editor.document.parts.length > 0,
+          run: () => editor.showExport(true),
+        },
+      ]
+    : [];
   return [
     { label: t.newModel, enabled: true, run: files.newModel },
     { label: t.open, shortcut: keyOf("open"), enabled: true, run: () => void files.open() },
     "separator",
     { label: t.save, shortcut: keyOf("save"), enabled: true, run: () => void files.save() },
     { label: t.saveAs, shortcut: keyOf("saveAs"), enabled: true, run: () => void files.saveAs() },
+    ...exporting,
   ];
 }
 

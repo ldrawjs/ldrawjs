@@ -59,6 +59,17 @@ the list of what it cannot do yet is further down, and it is not short.
   or dark, a named one, or any other from the browser's colour picker. A grid
   larger than 64 studs gives that much more room to build on. The browser
   remembers the settings.
+- **Pictures.** **File → Export Image** opens a viewer of its own on the
+  model, or on the selected parts alone, from the side the editor shows it.
+  There the light is chosen (soft studio light with reflections, hard sun, or
+  flat colour) and how bright it is; up to two lamps are turned on, each put
+  where it is wanted with sliders for X, Y and Z, or none at all; and it is
+  set whether there are shadows, whether the lines along the edges of parts
+  show, and what is behind the model: a colour, or nothing at all. The camera
+  has a choice of lenses, from 24 mm to 135 mm, and can blur what is nearer
+  or further than the place it is focused on. The picture is saved as PNG or JPEG
+  at any size up to 8192 pixels, and is what the viewer shows. The browser
+  remembers the settings.
 - **Colours.** The LDraw palette of 320 colours, grouped and searchable. A
   click paints the selected parts.
 - **Files.** Opens and saves LDraw models (`.ldr`, `.mpd`), so models move
@@ -101,6 +112,7 @@ the list of what it cannot do yet is further down, and it is not short.
 | `Ctrl/Cmd + G`, with `Shift` | Group, ungroup. |
 | `Ctrl/Cmd + A` | Select everything. |
 | `Ctrl/Cmd + O`, `Ctrl/Cmd + S` | Open, save. With `Shift`, save as. |
+| `Ctrl/Cmd + E` | Export an image of the model. |
 | `Delete` | Delete the selection. |
 | `Esc` | Stop placing, cancel a drag, put the rings away, or clear the selection. |
 | `F1` | Show the help page, or close it. |
@@ -118,6 +130,12 @@ mouse, and the rest of the interface.
   axles, clips and hinges do not connect at all, and a part that has no
   connection data lands by its box and the grid. Nothing stops one part being
   placed inside another.
+- **Pictures are drawn, not ray-traced.** The exporter lights the model as a
+  game would: there are reflections of a room and shadows from two lamps, but
+  see-through parts do not bend light and parts do not reflect each other.
+  Depth of field is a blur laid over the finished drawing: a blurred part far
+  from the camera keeps a sharp outline against the background, and the
+  shadow on the ground is never blurred.
 - **No sub-models, building steps or instructions.** An `.mpd` file with
   sub-models opens as one flat model. To protect the original, such a file is
   never saved over itself.
