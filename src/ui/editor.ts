@@ -1,6 +1,7 @@
 import { createContext, createSignal, onSettled, type Accessor } from "solid-js";
 
 import {
+  axisRotation,
   copiesOf,
   copyWholeGroups,
   IDENTITY_ROTATION,
@@ -8,8 +9,10 @@ import {
   parseModel,
   quarterTurns,
   resolveAliases,
+  pivotOf,
   rotateChanges,
   serializeModel,
+  spinChanges,
   UNTITLED,
   viewAxes,
   type Axis,
@@ -175,6 +178,20 @@ export interface Editor {
    * does: a part in a group brings the whole of its outermost group along.
    */
   pick(ids: readonly string[], mode: SelectMode): void;
+  /**
+   * A click in the 3D view, on a part or on nothing (null). It selects, as
+   * `pick` does. A plain click on what is already the whole selection selects
+   * nothing new, and instead goes between moving and turning: see `turning`.
+   */
+  click(part: string | null, mode: SelectMode): void;
+  /**
+   * Whether the selection is for turning. A selection starts out for
+   * moving: it can be dragged, and has no rings. Clicked once more it is for
+   * turning: it has the rings and cannot be dragged. It is never both. Any
+   * change of what is selected makes it for moving again.
+   */
+  readonly turning: Accessor<boolean>;
+  setTurning(on: boolean): void;
   selectAll(): void;
   /** Puts the selected parts in a new group. */
   group(): void;
@@ -204,6 +221,12 @@ export interface Editor {
    * anticlockwise seen from above, or to the right (-1).
    */
   turn(direction: 1 | -1): void;
+  /**
+   * Turns the selected parts together by any angle, in degrees, about one of
+   * the model's axes through their turning point, and leaves them exactly
+   * where that puts them. What the rings in the 3D view do.
+   */
+  rotateBy(axis: Axis, degrees: number): void;
   /** Tips them a quarter turn away from the viewer (1) or towards them (-1). */
   tip(direction: 1 | -1): void;
   /** Copies the selected parts one step to the side and selects the copies. */
@@ -247,6 +270,7 @@ export function createEditor(document: EditorDocument, library: Library): Editor
   const [modified, setModified] = createSignal(document.isModified);
   const [snapStep, setSnapStep] = createSignal<SnapStep>(20);
   const [studSnap, setStudSnap] = createSignal(true);
+  const [turning, setTurningSignal] = createSignal(false);
   const [pickedPart, setPickedPart] = createSignal<CatalogPart | null>(null);
   const [currentColor, setCurrentColor] = createSignal(DEFAULT_COLOR);
   const [placementRotation, setPlacementRotation] = createSignal<Matrix3>(IDENTITY_ROTATION);
@@ -261,6 +285,27 @@ export function createEditor(document: EditorDocument, library: Library): Editor
     color: DEFAULT_COLOR,
     rotation: IDENTITY_ROTATION as Matrix3,
     step: 20 as SnapStep,
+    turning: false,
+    /** What was selected when last looked at, to tell when it is something else. */
+    selection: document.selection,
+  };
+
+  const setTurning = (on: boolean) => {
+    now.turning = on;
+    setTurningSignal(on);
+  };
+  /** Changes what is selected, as a click or a rectangle in the 3D view does. */
+  const pick = (ids: readonly string[], mode: SelectMode) => {
+    const whole = withWholeGroups(document.parts, document.groups, ids);
+    if (mode === "replace") return document.setSelection(whole);
+    const next = new Set(document.selection);
+    // A click on a selected part of a group takes the whole group out again.
+    const remove = mode === "toggle" && ids.length > 0 && ids.every((id) => next.has(id));
+    for (const id of whole) {
+      if (remove) next.delete(id);
+      else next.add(id);
+    }
+    document.setSelection(next);
   };
   let view: ViewInfo | null = null;
 
@@ -275,6 +320,11 @@ export function createEditor(document: EditorDocument, library: Library): Editor
   );
 
   const refresh = () => {
+    // Other parts selected are parts that have not been clicked a second time.
+    const before = now.selection;
+    now.selection = document.selection;
+    const same = before.size === now.selection.size && [...before].every((id) => now.selection.has(id));
+    if (!same && now.turning) setTurning(false);
     setParts(document.parts);
     setGroups(document.groups);
     setSelection(document.selection);
@@ -374,6 +424,8 @@ export function createEditor(document: EditorDocument, library: Library): Editor
     pickPart: (part) => {
       now.picked = part;
       setPickedPart(part);
+      // A press now places the part: there is no turning what is selected meanwhile.
+      if (part) setTurning(false);
       // A newly picked part starts the right way up.
       setRotation(IDENTITY_ROTATION);
     },
@@ -439,18 +491,20 @@ export function createEditor(document: EditorDocument, library: Library): Editor
       }
       document.setSelection(next);
     },
-    pick: (ids, mode) => {
-      const whole = withWholeGroups(document.parts, document.groups, ids);
-      if (mode === "replace") return document.setSelection(whole);
-      const next = new Set(document.selection);
-      // A click on a selected part of a group takes the whole group out again.
-      const remove = mode === "toggle" && ids.length > 0 && ids.every((id) => next.has(id));
-      for (const id of whole) {
-        if (remove) next.delete(id);
-        else next.add(id);
+    pick,
+    click: (part, mode) => {
+      if (part !== null && mode === "replace") {
+        const whole = [...withWholeGroups(document.parts, document.groups, [part])];
+        const selection = document.selection;
+        // The click would select what is selected already: it is a second click on it.
+        if (whole.length === selection.size && whole.every((id) => selection.has(id))) {
+          return setTurning(!now.turning);
+        }
       }
-      document.setSelection(next);
+      pick(part === null ? [] : [part], mode);
     },
+    turning,
+    setTurning,
     selectAll: () => document.setSelection(document.parts.map((part) => part.id)),
     group: () => void document.groupParts(document.selection, strings.model.newGroup),
     ungroup: () => document.ungroup(selectedWholeGroups().map((group) => group.id)),
@@ -495,6 +549,11 @@ export function createEditor(document: EditorDocument, library: Library): Editor
       const { right } = axes();
       rotate(right.x !== 0 ? "x" : "z", direction * (right.x + right.z));
     },
+    rotateBy: (axis, degrees) => {
+      const parts = selected();
+      const pivot = pivotOf(parts, boxOf);
+      if (pivot && degrees !== 0) document.updateParts(spinChanges(parts, axisRotation(axis, degrees), pivot));
+    },
     duplicate: () => {
       const originals = selected();
       if (originals.length === 0) return;
@@ -521,6 +580,9 @@ export function createEditor(document: EditorDocument, library: Library): Editor
       if (now.picked) {
         now.picked = null;
         setPickedPart(null);
+      } else if (now.turning) {
+        // One step back at a time: out of turning first, and the selection stays.
+        setTurning(false);
       } else {
         document.clearSelection();
       }

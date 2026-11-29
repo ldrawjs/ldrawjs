@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { copiesOf, moveChanges, rotateChanges, turningPoint, viewAxes } from "./edit";
-import { placedBox, quarterTurns, unionBoxes, type Box } from "./geometry";
+import { copiesOf, moveChanges, pivotOf, rotateChanges, spinChanges, turningPoint, viewAxes } from "./edit";
+import { anglesOf, axisRotation, placedBox, quarterTurns, unionBoxes, type Box } from "./geometry";
 import { IDENTITY_ROTATION, type Matrix3, type PartInstance, type Vec3 } from "./model";
 
 // Boxes of real parts, relative to their origins. Studs reach 4 LDU above the body.
@@ -131,6 +131,77 @@ describe("rotateChanges", () => {
 
   it("changes nothing for no parts", () => {
     expect(rotateChanges([], turn, boxOf).size).toBe(0);
+  });
+});
+
+describe("pivotOf", () => {
+  it("is a stud-grid point of the first part, half way up it", () => {
+    // A 2 x 4 has a corner between four studs at its middle; its body is 28 high with the studs.
+    expect(pivotOf([part("a", "3001", [100, -24, 40])], boxOf)).toEqual([100, -14, 40]);
+    // A 1 x 2 has no grid point at its middle: the centre of one of its studs.
+    expect(pivotOf([part("a", "3004", [0, -24, 0])], boxOf)).toEqual([-10, -14, 0]);
+  });
+
+  it("goes with the part as it is turned", () => {
+    const turned = part("a", "3004", [0, -24, 0], quarterTurns("y", 1));
+    expect(pivotOf([turned], boxOf)).toEqual([0, -14, 10]);
+  });
+
+  it("is the first part's, whatever else is turning with it", () => {
+    const parts = [part("a", "3001", [0, -24, 0]), part("b", "3005", [200, -24, 0])];
+    expect(pivotOf(parts, boxOf)).toEqual(pivotOf([parts[0]!], boxOf));
+  });
+
+  it("is the part's origin when its box is not known, and nothing for no parts", () => {
+    expect(pivotOf([part("a", "unknown", [5, 6, 7])], boxOf)).toEqual([5, 6, 7]);
+    expect(pivotOf([], boxOf)).toBeNull();
+  });
+});
+
+describe("spinChanges", () => {
+  it("turns a part about a point by any angle, and leaves that point where it was", () => {
+    const brick = part("a", "3001", [40, -24, 0]);
+    const [turned] = applied([brick], spinChanges([brick], axisRotation("y", 30), [0, -24, 0]));
+    // 40 along X, turned 30 degrees about the vertical through the origin.
+    expect(turned!.position[0]).toBeCloseTo(40 * Math.cos(Math.PI / 6), 3);
+    expect(turned!.position[1]).toBe(-24);
+    expect(turned!.position[2]).toBeCloseTo(-40 * Math.sin(Math.PI / 6), 3);
+    expect(anglesOf(turned!.rotation)).toEqual({ x: 0, y: 30, z: 0 });
+
+    // A part at the pivot itself only turns.
+    const there = part("b", "3005", [0, -24, 0]);
+    expect(applied([there], spinChanges([there], axisRotation("x", 45), [0, -24, 0]))[0]!.position).toEqual([0, -24, 0]);
+  });
+
+  it("does not put a tipped part back on the floor, unlike a quarter turn", () => {
+    const brick = part("a", "3001", [0, -24, 0]);
+    const pivot = pivotOf([brick], boxOf)!;
+    const [tipped] = applied([brick], spinChanges([brick], axisRotation("x", 90), pivot));
+    // The pivot is half way up the brick, 10 below its origin; the origin went a quarter of the way round it.
+    expect(tipped!.position).toEqual([0, -14, -10]);
+    const [kept] = applied([brick], rotateChanges([brick], quarterTurns("x", 1), boxOf));
+    expect(groupBox([kept!]).max[1]).toBe(0);
+    expect(groupBox([tipped!]).max[1]).not.toBe(0);
+  });
+
+  it("turns several parts as one, keeping them the same way apart", () => {
+    const parts = [part("a", "3001", [0, -24, 0]), part("b", "3005", [60, -48, 0])];
+    const after = applied(parts, spinChanges(parts, axisRotation("y", 90), [0, -24, 0]));
+    expect(after[0]!.position).toEqual([0, -24, 0]);
+    expect(after[1]!.position).toEqual([0, -48, -60]);
+    expect(after.map((p) => p.rotation)).toEqual([quarterTurns("y", 1), quarterTurns("y", 1)]);
+  });
+
+  it("comes back to where it started after turning all the way round in steps", () => {
+    let parts = [part("a", "3001", [20, -24, 30], quarterTurns("y", 1)), part("b", "3004", [-40, -32, 10])];
+    const start = parts;
+    const pivot = pivotOf(parts, boxOf)!;
+    for (let i = 0; i < 24; i++) parts = applied(parts, spinChanges(parts, axisRotation("z", 15), pivot));
+    expect(parts).toEqual(start);
+  });
+
+  it("changes nothing for no parts", () => {
+    expect(spinChanges([], axisRotation("y", 30), [0, 0, 0]).size).toBe(0);
   });
 });
 

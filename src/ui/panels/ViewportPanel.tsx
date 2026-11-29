@@ -48,6 +48,10 @@ export const ViewportPanel: Component = () => {
     () => ({ view: viewport(), on: editor.studSnap() }),
     ({ view, on }) => view?.setStudSnap(on),
   );
+  createEffect(
+    () => ({ view: viewport(), on: editor.turning() }),
+    ({ view, on }) => view?.setTurning(on),
+  );
 
   createEffect(
     () => ({ view: viewport(), look: grid.settings() }),
@@ -76,8 +80,14 @@ export const ViewportPanel: Component = () => {
           onError: editor.setMessage,
           // A click on a part of a group selects the group.
           onSelect: editor.pick,
+          // A second click on what is selected goes between moving it and turning it.
+          onClick: editor.click,
           onPlace: editor.placeAt,
           onMove: editor.moveBy,
+          onRotate: editor.rotateBy,
+          // While a ring is dragged the status bar says how far, as the properties panel would name it.
+          onTurning: (axis, degrees) =>
+            editor.setMessage(`${strings.properties.rotation} ${axis.toUpperCase()}: ${degrees}°`),
           onMenu: ({ partId, x, y }) => {
             // A right click on a part that is not selected is about that part; anywhere
             // else it is about the selection as it stands.

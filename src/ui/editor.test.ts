@@ -2,6 +2,7 @@ import { createRoot, flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 
 import {
+  anglesOf,
   ColorTable,
   EditorDocument,
   IDENTITY_ROTATION,
@@ -213,6 +214,163 @@ describe("editing the selection", () => {
     expect(document.parts[0]!.position).toEqual([0, -24, 0]);
     editor.turn(-1);
     expect(document.parts[0]!.rotation).toEqual(IDENTITY_ROTATION);
+    dispose();
+  });
+
+  it("turns the selection by any angle about an axis, as the rings do, in one step that can be undone", () => {
+    const { editor, document, dispose } = setup();
+    lookFrom(editor, FRONT);
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    const b = document.addPart({ part: "3001", color: 4, position: [80, -24, 0] });
+    editor.select([a.id, b.id], "replace");
+
+    editor.rotateBy("y", 30);
+    expect(document.parts.map((part) => anglesOf(part.rotation))).toEqual([
+      { x: 0, y: 30, z: 0 },
+      { x: 0, y: 30, z: 0 },
+    ]);
+    // About a point of the first part: that one stays where it is, the other goes round it.
+    expect(document.parts[0]!.position).toEqual([0, -24, 0]);
+    expect(document.parts[1]!.position[0]).toBeCloseTo(80 * Math.cos(Math.PI / 6), 3);
+    expect(document.parts[1]!.position[2]).toBeCloseTo(-80 * Math.sin(Math.PI / 6), 3);
+
+    // Tipped about X the part is left where the turn puts it, not stood back on the floor.
+    editor.select([a.id], "replace");
+    editor.rotateBy("x", 90);
+    expect(document.parts[0]!.position).toEqual([0, -14, -10]);
+
+    editor.undo();
+    editor.undo();
+    expect(document.parts.map((part) => [part.position, part.rotation])).toEqual([
+      [[0, -24, 0], IDENTITY_ROTATION],
+      [[80, -24, 0], IDENTITY_ROTATION],
+    ]);
+    dispose();
+  });
+
+  it("selects with one click, and with a second click on the same goes between moving and turning", () => {
+    const { editor, document, dispose } = setup();
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    const b = document.addPart({ part: "3001", color: 4, position: [80, -24, 0] });
+
+    editor.click(a.id, "replace");
+    flush();
+    expect([...document.selection]).toEqual([a.id]);
+    expect(editor.turning()).toBe(false);
+
+    // The same part again: nothing new is selected, and it is now for turning.
+    editor.click(a.id, "replace");
+    flush();
+    expect([...document.selection]).toEqual([a.id]);
+    expect(editor.turning()).toBe(true);
+
+    // Turning it leaves it for turning: the next ring can be taken straight away.
+    editor.rotateBy("y", 30);
+    flush();
+    expect(editor.turning()).toBe(true);
+
+    // And once more: back to moving.
+    editor.click(a.id, "replace");
+    flush();
+    expect(editor.turning()).toBe(false);
+
+    // Another part is a first click again, whatever the one before was for.
+    editor.click(a.id, "replace");
+    editor.click(b.id, "replace");
+    flush();
+    expect([...document.selection]).toEqual([b.id]);
+    expect(editor.turning()).toBe(false);
+    dispose();
+  });
+
+  it("is for moving again whenever what is selected changes", () => {
+    const { editor, document, dispose } = setup();
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    const b = document.addPart({ part: "3001", color: 4, position: [80, -24, 0] });
+    const turnA = () => {
+      editor.click(a.id, "replace");
+      editor.click(a.id, "replace");
+      flush();
+      expect(editor.turning()).toBe(true);
+    };
+
+    // A click on nothing.
+    turnA();
+    editor.click(null, "replace");
+    flush();
+    expect(document.selection.size).toBe(0);
+    expect(editor.turning()).toBe(false);
+
+    // A part added to the selection with Shift.
+    turnA();
+    editor.click(b.id, "toggle");
+    flush();
+    expect(document.selection.size).toBe(2);
+    expect(editor.turning()).toBe(false);
+
+    // A rectangle dragged around other parts.
+    turnA();
+    editor.pick([b.id], "replace");
+    flush();
+    expect(editor.turning()).toBe(false);
+
+    // A part picked from the catalog: a press now places it.
+    turnA();
+    editor.pickPart(catalog.parts[0]!);
+    flush();
+    expect(editor.turning()).toBe(false);
+    dispose();
+  });
+
+  it("clicks a whole group into turning, and a part of it with the rest selected too", () => {
+    const { editor, document, dispose } = setup();
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    const b = document.addPart({ part: "3001", color: 4, position: [80, -24, 0] });
+    document.setSelection([a.id, b.id]);
+    editor.group();
+    document.clearSelection();
+    flush();
+
+    // The first click on one part selects the group; the second, on the other part, is still a click on what is selected.
+    editor.click(a.id, "replace");
+    flush();
+    expect(document.selection.size).toBe(2);
+    expect(editor.turning()).toBe(false);
+    editor.click(b.id, "replace");
+    flush();
+    expect(editor.turning()).toBe(true);
+    dispose();
+  });
+
+  it("cancels turning before it lets go of the selection, as Escape does", () => {
+    const { editor, document, dispose } = setup();
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    editor.click(a.id, "replace");
+    editor.click(a.id, "replace");
+    flush();
+
+    editor.cancel();
+    flush();
+    expect(editor.turning()).toBe(false);
+    expect(document.selection.size).toBe(1);
+
+    editor.cancel();
+    flush();
+    expect(document.selection.size).toBe(0);
+    dispose();
+  });
+
+  it("turns nothing by no angle, and nothing with nothing selected", () => {
+    const { editor, document, dispose } = setup();
+    lookFrom(editor, FRONT);
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    const before = document.parts;
+
+    editor.rotateBy("y", 45);
+    expect(document.parts).toBe(before);
+    editor.select([a.id], "replace");
+    editor.rotateBy("y", 0);
+    expect(document.parts).toBe(before);
     dispose();
   });
 

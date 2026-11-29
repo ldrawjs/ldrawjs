@@ -60,6 +60,12 @@ describe("the help page", () => {
     expect(rows.find((row) => row.keys.includes("W"))?.keys).toEqual(["W", "S", "Page Up", "Page Down"]);
     expect(rows.find((row) => row.keys.includes("Ctrl+Y"))?.keys).toEqual(["Ctrl+Shift+Z", "Ctrl+Y"]);
     expect(rows.find((row) => row.label === "Slide the camera")?.keys).toEqual(["Middle drag", "Shift + Right drag"]);
+    // A second click brings out the rings. A ring turns the selection; with Shift, in steps.
+    expect(rows.find((row) => row.keys.includes("Click a selected part"))?.label).toBe(
+      "Bring out the rings that turn it, or put them away",
+    );
+    expect(rows.find((row) => row.keys.includes("Drag a ring"))?.label).toBe("Turn the selected parts about that ring's axis");
+    expect(rows.find((row) => row.label === "Turn them in steps of 15°")?.keys).toEqual(["Shift + Drag a ring"]);
     expect(helpSections(true).flatMap((section) => section.rows.flatMap((row) => row.keys))).toContain("⌥ Drag");
   });
 

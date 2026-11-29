@@ -2,16 +2,19 @@ import { describe, expect, it } from "vitest";
 
 import {
   anglesOf,
+  axisRotation,
   multiply,
   placedBox,
   quarterTurns,
   relativeBox,
   rotate,
   rotationOf,
+  turnedBy,
   unionBoxes,
+  type Axis,
   type Box,
 } from "./geometry";
-import { IDENTITY_ROTATION } from "./model";
+import { IDENTITY_ROTATION, type Matrix3 } from "./model";
 
 const BRICK: Box = { min: [-40, -4, -20], max: [40, 24, 20] };
 
@@ -117,5 +120,65 @@ describe("angles", () => {
   it("declines to describe a matrix that is not a rotation", () => {
     expect(anglesOf([-1, 0, 0, 0, 1, 0, 0, 0, 1])).toBeNull(); // mirrored
     expect(anglesOf([2, 0, 0, 0, 2, 0, 0, 0, 2])).toBeNull(); // enlarged
+  });
+});
+
+describe("axisRotation", () => {
+  it("is the quarter turn at ninety degrees, about every axis and both ways", () => {
+    for (const axis of ["x", "y", "z"] as Axis[]) {
+      expect(axisRotation(axis, 90)).toEqual(quarterTurns(axis, 1));
+      expect(axisRotation(axis, -90)).toEqual(quarterTurns(axis, -1));
+      expect(axisRotation(axis, 180)).toEqual(quarterTurns(axis, 2));
+      expect(axisRotation(axis, 0)).toEqual(IDENTITY_ROTATION);
+      expect(axisRotation(axis, 360)).toEqual(IDENTITY_ROTATION);
+    }
+  });
+
+  it("turns by the angle asked for, and reads back as it", () => {
+    expect(anglesOf(axisRotation("y", 15))).toEqual({ x: 0, y: 15, z: 0 });
+    expect(anglesOf(axisRotation("x", -30))).toEqual({ x: -30, y: 0, z: 0 });
+    expect(anglesOf(axisRotation("z", 45))).toEqual({ x: 0, y: 0, z: 45 });
+    // An eighth of a turn about the vertical takes X half way to -Z.
+    const [x, , z] = rotate(axisRotation("y", 45), [1, 0, 0]);
+    expect(x).toBeCloseTo(Math.SQRT1_2, 9);
+    expect(z).toBeCloseTo(-Math.SQRT1_2, 9);
+  });
+});
+
+describe("turnedBy", () => {
+  const dot = (m: Matrix3, a: number, b: number) => m[a]! * m[b]! + m[a + 3]! * m[b + 3]! + m[a + 6]! * m[b + 6]!;
+
+  it("is the turn applied after the rotation the part had", () => {
+    const tipped = quarterTurns("x", 1);
+    expect(turnedBy(quarterTurns("y", 1), tipped)).toEqual(multiply(quarterTurns("y", 1), tipped));
+    expect(anglesOf(turnedBy(axisRotation("y", 15), axisRotation("y", 30)))).toEqual({ x: 0, y: 45, z: 0 });
+  });
+
+  it("is still a rotation after a great many turns", () => {
+    // Seven degrees and a bit, about each axis in turn: nothing that comes round to where it started.
+    let rotation: Matrix3 = IDENTITY_ROTATION;
+    for (let i = 0; i < 3000; i++) rotation = turnedBy(axisRotation((["x", "y", "z"] as Axis[])[i % 3]!, 7.3), rotation);
+    for (const [a, b] of [[0, 1], [1, 2], [0, 2]] as const) expect(Math.abs(dot(rotation, a, b))).toBeLessThan(1e-5);
+    for (const a of [0, 1, 2]) expect(dot(rotation, a, a)).toBeCloseTo(1, 5);
+    expect(anglesOf(rotation)).not.toBeNull();
+  });
+
+  it("brings a part back exactly after turning it all the way round in steps", () => {
+    let rotation: Matrix3 = quarterTurns("x", 1);
+    for (let i = 0; i < 24; i++) rotation = turnedBy(axisRotation("y", 15), rotation);
+    expect(rotation).toEqual(quarterTurns("x", 1));
+  });
+
+  it("leaves a mirrored part mirrored and a stretched part stretched", () => {
+    const mirrored: Matrix3 = [-1, 0, 0, 0, 1, 0, 0, 0, 1];
+    const turned = turnedBy(axisRotation("y", 30), mirrored);
+    const determinant =
+      turned[0] * (turned[4] * turned[8] - turned[5] * turned[7]) -
+      turned[1] * (turned[3] * turned[8] - turned[5] * turned[6]) +
+      turned[2] * (turned[3] * turned[7] - turned[4] * turned[6]);
+    expect(determinant).toBeCloseTo(-1, 5);
+
+    const stretched: Matrix3 = [1, 0, 0, 0, 2, 0, 0, 0, 1];
+    expect(turnedBy(quarterTurns("y", 1), stretched)).toEqual([0, 0, 1, 0, 2, 0, -1, 0, 0]);
   });
 });

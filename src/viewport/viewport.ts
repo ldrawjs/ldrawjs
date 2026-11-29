@@ -21,15 +21,19 @@ import {
 } from "three/webgpu";
 
 import {
+  axisRotation,
   ORIGIN,
   parseStuds,
+  pivotOf,
   placedBox,
   placeStuds,
   relativeBox,
+  spinChanges,
   StudField,
   studMates,
   studsFrom,
   unionBoxes,
+  type Axis,
   type Box,
   type EditorDocument,
   type Library,
@@ -43,6 +47,8 @@ import { fromScenePosition, LDU, STUD, toSceneMatrix, toScenePosition } from "./
 import { MaterialLibrary, type Look } from "./materials";
 import { PartCache, type PartPrimitive, type PartTemplate } from "./part-cache";
 import { besideFace, floorUnder, freeOrigin, restingY, snapToGrid, standingY, supportPoints } from "./placement";
+import { RotationRings, type RingGrab } from "./rotation-rings";
+import { inSteps, TURN_STEP, turnOfDrag } from "./turning";
 
 /** A part the user is about to place: it follows the cursor until dropped. */
 export interface PlacementRequest {
@@ -83,8 +89,18 @@ export interface ViewportOptions {
   readonly onSelect?: (ids: readonly string[], mode: SelectMode) => void;
   /** The user clicked to drop the part being placed, at this position (LDU). */
   readonly onPlace?: (position: Vec3) => void;
+  /**
+   * The user clicked, on a part or on nothing (null), without dragging. When
+   * this is given it is told of clicks instead of `onSelect`, which is then
+   * told of dragged rectangles only.
+   */
+  readonly onClick?: (partId: string | null, mode: SelectMode) => void;
   /** The user dragged the selected parts by this much (LDU). */
   readonly onMove?: (delta: Vec3) => void;
+  /** The user turned the selected parts by a ring: so many degrees about an axis of the model. */
+  readonly onRotate?: (axis: Axis, degrees: number) => void;
+  /** A ring is being dragged, and the parts are shown turned this far; nothing has been changed yet. */
+  readonly onTurning?: (axis: Axis, degrees: number) => void;
   /** The user clicked the right button without dragging: asking for a menu. */
   readonly onMenu?: (request: MenuRequest) => void;
 }
@@ -154,6 +170,17 @@ type Gesture =
       /** The studs and stud holes of everything being dragged, relative to `start`. */
       readonly studs: readonly StudPoint[];
       delta: Vec3;
+    }
+  | {
+      /** A ring was taken hold of: the selection turns about its axis. */
+      readonly kind: "rotate";
+      readonly x: number;
+      readonly y: number;
+      readonly grab: RingGrab;
+      /** The parts that turn, as they were when the ring was taken, and the point they turn about (LDU). */
+      readonly parts: readonly PartInstance[];
+      readonly pivot: Vec3;
+      degrees: number;
     };
 
 /**
@@ -238,7 +265,10 @@ export class Viewport {
   readonly #onError: (message: string) => void;
   readonly #onSelect: (ids: readonly string[], mode: SelectMode) => void;
   readonly #onPlace: (position: Vec3) => void;
+  readonly #onClick: (partId: string | null, mode: SelectMode) => void;
   readonly #onMove: (delta: Vec3) => void;
+  readonly #onRotate: (axis: Axis, degrees: number) => void;
+  readonly #onTurning: (axis: Axis, degrees: number) => void;
   readonly #onMenu: (request: MenuRequest) => void;
   /** Where the right button went down; it asks for a menu only if it comes up in the same place. */
   #rightPress: { readonly x: number; readonly y: number } | null = null;
@@ -275,6 +305,13 @@ export class Viewport {
   #disposed = false;
 
   #placement: Placement | null = null;
+  /**
+   * Whether the selection is for turning and not for moving: it has the
+   * rings, and dragging a part does nothing. It is one or the other.
+   */
+  #turning = false;
+  /** The rings the selection is turned by; shown while it is for turning and nothing is being placed. */
+  readonly #rings = new RotationRings();
   #snapStep = 20;
   #studSnap = true;
   readonly #fetchConnectors: (id: string) => Promise<unknown>;
@@ -296,7 +333,11 @@ export class Viewport {
     this.#onError = options.onError ?? (() => {});
     this.#onSelect = options.onSelect ?? (() => {});
     this.#onPlace = options.onPlace ?? (() => {});
+    const onSelect = this.#onSelect;
+    this.#onClick = options.onClick ?? ((partId, mode) => onSelect(partId ? [partId] : [], mode));
     this.#onMove = options.onMove ?? (() => {});
+    this.#onRotate = options.onRotate ?? (() => {});
+    this.#onTurning = options.onTurning ?? (() => {});
     this.#onMenu = options.onMenu ?? (() => {});
     this.#renderer = renderer;
     this.backend = "isWebGPUBackend" in renderer.backend ? "WebGPU" : "WebGL 2";
@@ -310,6 +351,7 @@ export class Viewport {
     const fill = new DirectionalLight(0xffffff, 0.7);
     fill.position.set(0.8, 0.3, -0.5);
     this.#scene.add(key, fill);
+    this.#scene.add(this.#rings.group);
 
     // Decides, before the camera controls see the press, whether this one is theirs.
     this.#canvas.addEventListener("pointerdown", this.#routePress, { capture: true });
@@ -368,7 +410,7 @@ export class Viewport {
     this.#placement = null;
     this.#canvas.style.cursor = request ? "crosshair" : "";
     this.#requestRender();
-    if (!request) return;
+    if (!request) return this.#placeRings();
 
     const ghost = new Group();
     ghost.matrixAutoUpdate = false;
@@ -376,6 +418,7 @@ export class Viewport {
     this.#scene.add(ghost);
     const placement: Placement = { request, ghost, box: null, studs: this.#studsOf(request), position: null };
     this.#placement = placement;
+    this.#placeRings();
     this.#wantStuds(request.part);
 
     this.#parts.get(request.part).then(
@@ -398,6 +441,17 @@ export class Viewport {
   /** The horizontal distance, in LDU, that parts snap to. */
   setSnapStep(step: number): void {
     this.#snapStep = step;
+  }
+
+  /**
+   * Whether the selection is for turning (it has the rings, and is not
+   * dragged about) or for moving (it is dragged, and has no rings).
+   */
+  setTurning(on: boolean): void {
+    if (on === this.#turning) return;
+    this.#turning = on;
+    this.#cancelGesture();
+    this.#placeRings();
   }
 
   /**
@@ -504,6 +558,7 @@ export class Viewport {
     window.removeEventListener("keydown", this.#onKeyDown);
     this.#canvas.style.cursor = "";
     this.#controls.dispose();
+    this.#rings.dispose();
     this.#grid?.dispose();
     this.#parts.dispose();
     this.#materials.dispose();
@@ -559,9 +614,37 @@ export class Viewport {
         this.#pickables = null;
       }
     }
+    this.#placeRings();
     this.#updateExtent();
     this.#requestRender();
   };
+
+  /**
+   * Puts the rings around the point the selection turns about, or takes them
+   * away: they are there only while the selection is for turning, there is
+   * nothing to turn without a selection, and while a part is being placed a
+   * press is for placing it.
+   */
+  #placeRings(): void {
+    const selected = this.#selected();
+    // Rings around nothing that can be seen would be handles on thin air.
+    const shown =
+      this.#turning && !this.#placement && selected.some((part) => !this.#document.hidden.has(part.id));
+    this.#rings.setPivot(shown ? pivotOf(selected, (part) => this.#boxes.get(part) ?? null) : null);
+    // The cursor may have been over a ring that is no longer there to take.
+    if (!shown && !this.#placement) this.#canvas.style.cursor = "";
+    this.#requestRender();
+  }
+
+  /**
+   * The selected parts, in the order the model has them: the same parts, in
+   * the same order, that the editor turns, so that the point they turn about
+   * is the same here as there.
+   */
+  #selected(): PartInstance[] {
+    const selection = this.#document.selection;
+    return this.#document.parts.filter((part) => selection.has(part.id));
+  }
 
   #add(instance: PartInstance): void {
     const group = new Group();
@@ -599,6 +682,8 @@ export class Viewport {
       .get(instance.part)
       .then((template) => {
         this.#boxes.set(instance.part, boxOf(template));
+        // The point a selection turns about is a point of its first part's box.
+        if (placed.selected) this.#placeRings();
         // The part may have been removed or changed while its file was loading.
         if (this.#disposed || this.#placed.get(instance.id) !== placed || placed.instance !== instance) {
           return;
@@ -703,6 +788,24 @@ export class Viewport {
     let partId: string | null = null;
     let point: Vec3 | null = null;
     if (!this.#placement && event.pointerType !== "touch") {
+      // A ring is in front of whatever it is drawn over.
+      const grab = this.#ringAt(event);
+      const pivot = grab && pivotOf(this.#selected(), (part) => this.#boxes.get(part) ?? null);
+      if (grab && pivot) {
+        this.#gesture = {
+          kind: "rotate",
+          x: event.clientX,
+          y: event.clientY,
+          grab,
+          parts: this.#selected(),
+          pivot,
+          degrees: 0,
+        };
+        this.#rings.highlight(grab.axis);
+        this.#canvas.style.cursor = "grabbing";
+        this.#requestRender();
+        return;
+      }
       this.#aim(event);
       const hit = this.#raycaster.intersectObjects(this.#surfaces(), false)[0];
       if (hit) {
@@ -718,14 +821,21 @@ export class Viewport {
     const gesture = this.#gesture;
     if (!gesture) {
       // With a button down the user is moving the camera, not aiming a part.
-      if (event.buttons === 0) this.#aimPlacement(event);
+      if (event.buttons === 0) {
+        this.#aimPlacement(event);
+        this.#hoverRings(event);
+      }
       return;
     }
+    if (gesture.kind === "rotate") return this.#dragRotate(gesture, event);
     if (gesture.kind === "press") {
       const moved = Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y);
       if (moved <= CLICK_SLOP || this.#placement || event.pointerType === "touch") return;
-      if (gesture.partId && gesture.point) this.#beginMove(gesture.partId, gesture.point, event);
-      else this.#beginMarquee(gesture.x, gesture.y);
+      if (gesture.partId && gesture.point) {
+        // While the selection is for turning, parts are not dragged about: the press comes to nothing.
+        if (this.#turning) this.#gesture = null;
+        else this.#beginMove(gesture.partId, gesture.point, event);
+      } else this.#beginMarquee(gesture.x, gesture.y);
     }
     if (this.#gesture?.kind === "move") this.#dragMove(this.#gesture, event);
     else if (this.#gesture?.kind === "marquee") this.#dragMarquee(this.#gesture, event);
@@ -746,12 +856,19 @@ export class Viewport {
         this.#aimPlacement(event);
         if (this.#placement.position) this.#onPlace(this.#placement.position);
       } else {
-        this.#onSelect(gesture.partId ? [gesture.partId] : [], event.shiftKey ? "toggle" : "replace");
+        this.#onClick(gesture.partId, event.shiftKey ? "toggle" : "replace");
       }
     } else if (gesture.kind === "marquee") {
       const ids = this.#partsInside(gesture.box.getBoundingClientRect());
       gesture.box.remove();
       this.#onSelect(ids, event.shiftKey ? "add" : "replace");
+    } else if (gesture.kind === "rotate") {
+      // As with a move: the scene goes back to what the document has, and the document is told.
+      this.#showTurned(gesture, 0);
+      this.#rings.highlight(null);
+      this.#canvas.style.cursor = "";
+      this.#hoverRings(event);
+      if (gesture.degrees !== 0) this.#onRotate(gesture.grab.axis, gesture.degrees);
     } else {
       const moved = gesture.delta.some((value) => value !== 0);
       // The document puts the parts in their new place; until then, and if
@@ -798,6 +915,11 @@ export class Viewport {
     const gesture = this.#gesture;
     this.#gesture = null;
     if (gesture?.kind === "marquee") gesture.box.remove();
+    if (gesture?.kind === "rotate") {
+      this.#showTurned(gesture, 0);
+      this.#rings.highlight(null);
+      this.#canvas.style.cursor = "";
+    }
     if (gesture?.kind === "move") {
       for (const id of gesture.ids) {
         const placed = this.#placed.get(id);
@@ -806,6 +928,57 @@ export class Viewport {
       this.#requestRender();
     }
   };
+
+  /** The ring under the cursor, if the rings are there and one is within reach. */
+  #ringAt(event: PointerEvent): RingGrab | null {
+    const rect = this.#canvas.getBoundingClientRect();
+    this.#camera.updateMatrixWorld();
+    this.#rings.fit(this.#camera, rect.height);
+    return this.#rings.pick(this.#camera, rect.width, rect.height, {
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
+    });
+  }
+
+  /** Lights up the ring the cursor is over, and shows by the cursor that it can be taken. */
+  #hoverRings(event: PointerEvent): void {
+    if (this.#placement) return;
+    const axis = event.pointerType === "touch" ? null : (this.#ringAt(event)?.axis ?? null);
+    if (this.#rings.highlight(axis)) {
+      this.#canvas.style.cursor = axis ? "grab" : "";
+      this.#requestRender();
+    }
+  }
+
+  /**
+   * Turns the parts as far as the ring has been dragged. Freely, to the
+   * nearest degree; with Shift held, in steps.
+   */
+  #dragRotate(gesture: Extract<Gesture, { kind: "rotate" }>, event: PointerEvent): void {
+    const drag = { x: event.clientX - gesture.x, y: event.clientY - gesture.y };
+    const angle = turnOfDrag(drag, gesture.grab.along, gesture.grab.pixelsPerRadian);
+    const degrees = inSteps(angle, event.shiftKey ? TURN_STEP : 1);
+    if (degrees === gesture.degrees) return;
+    gesture.degrees = degrees;
+    this.#showTurned(gesture, degrees);
+    this.#onTurning(gesture.grab.axis, degrees);
+  }
+
+  /** Shows the parts of a turn in progress so many degrees round; at 0, where the document has them. */
+  #showTurned(gesture: Extract<Gesture, { kind: "rotate" }>, degrees: number): void {
+    const turned = spinChanges(gesture.parts, axisRotation(gesture.grab.axis, degrees), gesture.pivot);
+    for (const part of gesture.parts) {
+      const placed = this.#placed.get(part.id);
+      const change = turned.get(part.id);
+      if (!placed) continue;
+      if (degrees === 0 || !change?.position || !change.rotation) this.#place(placed);
+      else {
+        placed.group.matrix.fromArray(toSceneMatrix(change.position, change.rotation));
+        placed.group.matrixWorldNeedsUpdate = true;
+      }
+    }
+    this.#requestRender();
+  }
 
   /** Starts dragging the part under the cursor, along with the rest of the selection. */
   #beginMove(partId: string, point: Vec3, event: PointerEvent): void {
@@ -1072,8 +1245,18 @@ export class Viewport {
     const toTarget = this.#camera.position.distanceTo(this.#controls.target);
     const toCentre = this.#camera.position.distanceTo(this.#extent.center);
     const radius = this.#extent.radius;
-    this.#camera.near = Math.max(toCentre - radius, toTarget / 50);
-    this.#camera.far = Math.max(toCentre + radius, this.#camera.near * 2);
+    let near = toCentre - radius;
+    let far = toCentre + radius;
+    // The rings are a fixed size on screen, so their size in the scene goes with
+    // the camera. They may reach outside the model, and must not be cut off there.
+    const ring = this.#rings.fit(this.#camera, this.#canvas.clientHeight);
+    if (ring > 0) {
+      const toRings = this.#camera.position.distanceTo(this.#rings.group.position);
+      near = Math.min(near, toRings - ring);
+      far = Math.max(far, toRings + ring);
+    }
+    this.#camera.near = Math.max(near, toTarget / 50);
+    this.#camera.far = Math.max(far, this.#camera.near * 2);
     this.#camera.updateProjectionMatrix();
     this.#renderer.render(this.#scene, this.#camera);
   }

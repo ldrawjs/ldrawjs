@@ -69,6 +69,63 @@ export function quarterTurns(axis: Axis, turns: number): Matrix3 {
   return result;
 }
 
+/**
+ * The rotation by an angle about one of the axes, in degrees. A positive
+ * angle turns the way `quarterTurns` does: the X axis towards Y about Z, Y
+ * towards Z about X, Z towards X about Y.
+ */
+export function axisRotation(axis: Axis, degrees: number): Matrix3 {
+  // Whole quarter turns come out exact.
+  const tidy = (value: number) => Math.round(value * 1e9) / 1e9 + 0;
+  const s = tidy(Math.sin((degrees * Math.PI) / 180));
+  const c = tidy(Math.cos((degrees * Math.PI) / 180));
+  // Adding zero keeps "minus zero" out of the matrix.
+  const n = -s + 0;
+  if (axis === "x") return [1, 0, 0, 0, c, n, 0, s, c];
+  if (axis === "y") return [c, 0, s, 0, 1, 0, n, 0, c];
+  return [c, n, 0, s, c, 0, 0, 0, 1];
+}
+
+/**
+ * A part's rotation after a further turn.
+ *
+ * Unlike `multiply`, which is for quarter turns and rounds what it makes to
+ * four decimals, this is for turns by any angle, one after another: the
+ * result is made a rotation again exactly, its axes square to each other and
+ * of length one, so that a part turned a thousand times is still the shape
+ * it was. A part that is stretched (some models have them) is not a
+ * rotation to begin with and is only multiplied.
+ */
+export function turnedBy(turn: Matrix3, rotation: Matrix3): Matrix3 {
+  const m: number[] = [];
+  for (let row = 0; row < 3; row++) {
+    for (let column = 0; column < 3; column++) {
+      m.push(
+        turn[row * 3]! * rotation[column]! + turn[row * 3 + 1]! * rotation[3 + column]! + turn[row * 3 + 2]! * rotation[6 + column]!,
+      );
+    }
+  }
+  const column = (i: number): Vec3 => [m[i]!, m[3 + i]!, m[6 + i]!];
+  const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const scaled = (a: Vec3, by: number): Vec3 => [a[0] * by, a[1] * by, a[2] * by];
+  const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  let [x, y, z] = [column(0), column(1), column(2)];
+
+  const off = (value: number) => Math.abs(value) > 1e-3;
+  const plain = ![dot(x, x) - 1, dot(y, y) - 1, dot(z, z) - 1, dot(x, y), dot(y, z), dot(x, z)].some(off);
+  if (plain) {
+    // A mirrored part stays mirrored: the third axis keeps the side it was on.
+    const handed = dot(cross(x, y), z) < 0 ? -1 : 1;
+    x = scaled(x, 1 / Math.sqrt(dot(x, x)));
+    y = subtract(y, scaled(x, dot(x, y)));
+    y = scaled(y, 1 / Math.sqrt(dot(y, y)));
+    z = scaled(cross(x, y), handed);
+  }
+  // Six decimals: enough for LDraw files, and whole turns come out exact.
+  const tidy = (value: number) => Math.round(value * 1e6) / 1e6 + 0;
+  return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]].map(tidy) as unknown as Matrix3;
+}
+
 /** The box around a box once it is rotated and moved to a position. */
 export function placedBox(box: Box, position: Vec3, rotation: Matrix3): Box {
   const min: [number, number, number] = [Infinity, Infinity, Infinity];

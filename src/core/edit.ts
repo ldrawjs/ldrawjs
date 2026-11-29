@@ -13,6 +13,7 @@ import {
   placedBox,
   rotate,
   subtract,
+  turnedBy,
   unionBoxes,
   type Box,
   type PointXZ,
@@ -82,6 +83,35 @@ export function turningPoint(box: Box): Vec3 {
 }
 
 /**
+ * The point that parts turn about together: a grid point of the first of
+ * them (see `turningPoint`), or its origin where the box around it is not
+ * known. Null for no parts.
+ */
+export function pivotOf(parts: readonly PartInstance[], boxOf: (part: string) => Box | null): Vec3 | null {
+  const first = parts[0];
+  if (!first) return null;
+  const box = boxOf(first.part);
+  return box ? add(first.position, rotate(first.rotation, turningPoint(box))) : first.position;
+}
+
+/**
+ * Turns the parts together about a point, by any rotation, and leaves them
+ * exactly where that puts them. This is for turning by hand, where what is
+ * seen while turning is what is wanted; `rotateChanges` is for quarter turns
+ * of parts that stand on something, and keeps them standing.
+ */
+export function spinChanges(parts: readonly PartInstance[], turn: Matrix3, pivot: Vec3): Map<string, PartChange> {
+  const changes = new Map<string, PartChange>();
+  for (const part of parts) {
+    changes.set(part.id, {
+      position: cleanVec(add(pivot, rotate(turn, subtract(part.position, pivot)))),
+      rotation: turnedBy(turn, part.rotation),
+    });
+  }
+  return changes;
+}
+
+/**
  * Turns the parts together, as one rigid group.
  *
  * `boxOf` gives the box around a part's geometry (by part id, relative to its
@@ -95,12 +125,10 @@ export function rotateChanges(
   boxOf: (part: string) => Box | null,
 ): Map<string, PartChange> {
   const changes = new Map<string, PartChange>();
-  const first = parts[0];
-  if (!first) return changes;
+  const pivot = pivotOf(parts, boxOf);
+  if (!pivot) return changes;
 
   const boxes = parts.map((part) => boxOf(part.part));
-  const firstBox = boxes[0] ?? null;
-  const pivot = firstBox ? add(first.position, rotate(first.rotation, turningPoint(firstBox))) : first.position;
 
   const turned = parts.map((part) => ({
     position: add(pivot, rotate(turn, subtract(part.position, pivot))),

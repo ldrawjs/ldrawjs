@@ -30,6 +30,11 @@ the list of what it cannot do yet is further down, and it is not short.
   go by the grid alone.
 - **Editing.** Drag parts around, select with a click or a dragged rectangle,
   turn, tip, duplicate, delete. Everything can be undone.
+- **Turning by hand.** A second click on a selected part brings out three
+  rings around it, one for each axis; dragging a ring turns the selection
+  about that axis, by any angle, or in steps of 15° with Shift held. While the
+  rings are out the parts cannot be dragged about, and another click puts the
+  rings away again.
 - **Groups.** Group parts to keep them together: a click on one selects them
   all. Groups can hold groups, can be named, and are saved in the model file
   the way LeoCAD writes them.
@@ -74,7 +79,9 @@ the list of what it cannot do yet is further down, and it is not short.
 | Mouse | |
 |---|---|
 | Left click | Select a part. Shift adds or removes. |
-| Left drag on a part | Move it, along with the rest of the selection. |
+| Left click on a selected part | Bring out the rings that turn the selection, or put them away. |
+| Left drag on a part | Move it, along with the rest of the selection. Not while the rings are out. |
+| Left drag on a ring | Turn the selection about that ring's axis. With Shift, in steps of 15°. |
 | Left drag on empty space | Select with a rectangle. |
 | Right click | Open the menu for the selection, or for the part under the cursor. |
 | Right drag | Turn the camera. |
@@ -95,7 +102,7 @@ the list of what it cannot do yet is further down, and it is not short.
 | `Ctrl/Cmd + A` | Select everything. |
 | `Ctrl/Cmd + O`, `Ctrl/Cmd + S` | Open, save. With `Shift`, save as. |
 | `Delete` | Delete the selection. |
-| `Esc` | Stop placing, cancel a drag, or clear the selection. |
+| `Esc` | Stop placing, cancel a drag, put the rings away, or clear the selection. |
 | `F1` | Show the help page, or close it. |
 
 Shortcuts go by where a key is on the keyboard, not by the letter it types,
@@ -117,8 +124,9 @@ mouse, and the rest of the interface.
 - **No Studio `.io` files.** Export the model as LDraw first. The `.ldr`
   that Studio writes in its own dialect (lines of type 11) does open.
 - **No touch support** for editing; a finger only moves the camera.
-- **Turning is in quarter turns only** from the keyboard and the Edit menu. Other
-  angles can be typed in the properties panel.
+- **Turning from the keyboard and the Edit menu is in quarter turns only.** Other
+  angles come from the rings, or can be typed in the properties panel. The
+  step the rings turn by with Shift is fixed at 15°.
 - **Large models are untested.** A grid of 2,000 identical bricks runs
   smoothly; models with many different parts have not been measured.
 

@@ -37,13 +37,15 @@ export {
   type TreeRow,
 } from "./groups";
 export { parseModel, resolveAliases, serializeModel, type ParsedModel } from "./ldraw";
-export { copiesOf, moveChanges, rotateChanges, viewAxes } from "./edit";
+export { copiesOf, moveChanges, pivotOf, rotateChanges, spinChanges, viewAxes } from "./edit";
 export {
   anglesOf,
+  axisRotation,
   placedBox,
   quarterTurns,
   rotationOf,
   relativeBox,
+  turnedBy,
   unionBoxes,
   type Angles,
   type Axis,
