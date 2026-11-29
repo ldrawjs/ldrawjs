@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/ldrawjs/ldrawjs/compare/studio-v0.2.0...studio-v0.3.0) (2026-11-29)
+
+
+### Features
+
+* grid settings in the View menu ([f93c91a](https://github.com/ldrawjs/ldrawjs/commit/f93c91ab88aa9b67fe63e2456eadcda96ce1ace7))
+* snapping support ([#12](https://github.com/ldrawjs/ldrawjs/issues/12)) ([d347342](https://github.com/ldrawjs/ldrawjs/commit/d34734283f08273baf38e9db067de88b0e3f576f))
+
+
+### Bug Fixes
+
+* W A S D with nothing selected follow the nearest axis and the vertical ([9b99557](https://github.com/ldrawjs/ldrawjs/commit/9b99557973d918e6bdb0e74178b4cc71ced16e5f))
+
 ## [0.2.0](https://github.com/ldrawjs/ldrawjs/compare/studio-v0.1.0...studio-v0.2.0) (2026-11-29)
 
 
