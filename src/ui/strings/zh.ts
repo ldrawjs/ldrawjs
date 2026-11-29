@@ -282,6 +282,7 @@ export const zh: Strings = {
     },
     brightness: "亮度",
     shadows: "阴影",
+    shadowStrength: "强度",
     lamp: "灯光",
     lampOn: "开启",
     lens: "镜头",

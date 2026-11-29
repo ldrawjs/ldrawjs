@@ -288,6 +288,7 @@ export const ru: Strings = {
     },
     brightness: "Яркость",
     shadows: "Тени",
+    shadowStrength: "Сила",
     lamp: "Свет",
     lampOn: "Включён",
     lens: "Объектив",

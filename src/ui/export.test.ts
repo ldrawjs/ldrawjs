@@ -11,6 +11,7 @@ import {
   exportMimeType,
   lensAngle,
   parseExportSettings,
+  shadowDarkness,
   storedExportSettings,
   storeExportSettings,
   withLamp,
@@ -47,6 +48,7 @@ describe("the exporter's settings", () => {
         { on: true, x: 0.5, y: -0.5, z: 1, brightness: 0 },
       ],
       shadows: false,
+      shadowStrength: 0.85,
       lens: 135,
       depthOfField: true,
       blur: 0.9,
@@ -127,6 +129,43 @@ describe("the exporter's lamps", () => {
     expect(one[1]).toEqual(DEFAULT_EXPORT.lamps[1]);
     // Settings from before there were lamps to place.
     expect(parseExportSettings({ direction: 270, lighting: "sun" }).lamps).toEqual(DEFAULT_EXPORT.lamps);
+  });
+});
+
+describe("the strength of the exporter's shadows", () => {
+  it("starts half way, where a shadow is as a photograph would have it", () => {
+    expect(DEFAULT_EXPORT.shadowStrength).toBe(0.5);
+    // A part in shadow gets none of the lamp, and the ground is darkened by a third.
+    expect(shadowDarkness(0.5)).toEqual({ parts: 1, ground: 0.3 });
+  });
+
+  it("fades the shadows away together below that, to none at all", () => {
+    expect(shadowDarkness(0.25)).toEqual({ parts: 0.5, ground: 0.15 });
+    expect(shadowDarkness(0)).toEqual({ parts: 0, ground: 0 });
+  });
+
+  it("goes on darkening the ground above it, when the parts have nothing more to lose", () => {
+    expect(shadowDarkness(0.75)).toEqual({ parts: 1, ground: 0.6 });
+    expect(shadowDarkness(1)).toEqual({ parts: 1, ground: 0.9 });
+  });
+
+  it("never gets lighter as the strength goes up, and has no jump in it", () => {
+    let before = shadowDarkness(0);
+    for (let step = 1; step <= 100; step++) {
+      const here = shadowDarkness(step / 100);
+      expect(here.ground).toBeGreaterThanOrEqual(before.ground);
+      expect(here.parts).toBeGreaterThanOrEqual(before.parts);
+      expect(here.ground - before.ground).toBeLessThan(0.02);
+      before = here;
+    }
+  });
+
+  it("is kept between none and full", () => {
+    expect(parseExportSettings({ shadowStrength: 4 }).shadowStrength).toBe(1);
+    expect(parseExportSettings({ shadowStrength: -1 }).shadowStrength).toBe(0);
+    expect(parseExportSettings({ shadowStrength: "dark" }).shadowStrength).toBe(0.5);
+    expect(shadowDarkness(9)).toEqual(shadowDarkness(1));
+    expect(shadowDarkness(-9)).toEqual(shadowDarkness(0));
   });
 });
 

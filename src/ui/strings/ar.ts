@@ -280,6 +280,7 @@ export const ar: Strings = {
     },
     brightness: "السطوع",
     shadows: "الظلال",
+    shadowStrength: "الشدة",
     lamp: "ضوء",
     lampOn: "مُفعّل",
     lens: "العدسة",

@@ -282,6 +282,7 @@ export const es: Strings = {
     },
     brightness: "Brillo",
     shadows: "Sombras",
+    shadowStrength: "Intensidad",
     lamp: "Luz",
     lampOn: "Encendida",
     lens: "Objetivo",

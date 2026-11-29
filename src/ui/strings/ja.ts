@@ -282,6 +282,7 @@ export const ja: Strings = {
     },
     brightness: "明るさ",
     shadows: "影",
+    shadowStrength: "濃さ",
     lamp: "ライト",
     lampOn: "オン",
     lens: "レンズ",

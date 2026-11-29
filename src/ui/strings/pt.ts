@@ -285,6 +285,7 @@ export const pt: Strings = {
     },
     brightness: "Brilho",
     shadows: "Sombras",
+    shadowStrength: "Intensidade",
     lamp: "Luz",
     lampOn: "Ligada",
     lens: "Lente",

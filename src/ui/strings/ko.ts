@@ -281,6 +281,7 @@ export const ko: Strings = {
     },
     brightness: "밝기",
     shadows: "그림자",
+    shadowStrength: "강도",
     lamp: "조명",
     lampOn: "켜기",
     lens: "렌즈",

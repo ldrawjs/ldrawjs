@@ -284,6 +284,7 @@ export const de: Strings = {
     },
     brightness: "Helligkeit",
     shadows: "Schatten",
+    shadowStrength: "Stärke",
     lamp: "Licht",
     lampOn: "Ein",
     lens: "Objektiv",

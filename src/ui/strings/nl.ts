@@ -282,6 +282,7 @@ export const nl: Strings = {
     },
     brightness: "Helderheid",
     shadows: "Schaduwen",
+    shadowStrength: "Sterkte",
     lamp: "Licht",
     lampOn: "Aan",
     lens: "Lens",

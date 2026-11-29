@@ -282,6 +282,7 @@ export const it: Strings = {
     },
     brightness: "Luminosità",
     shadows: "Ombre",
+    shadowStrength: "Intensità",
     lamp: "Luce",
     lampOn: "Accesa",
     lens: "Obiettivo",

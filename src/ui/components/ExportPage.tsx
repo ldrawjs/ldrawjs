@@ -19,6 +19,7 @@ import {
   exportMimeType,
   lensAngle,
   parseExportSettings,
+  shadowDarkness,
   storedExportSettings,
   storeExportSettings,
   withLamp,
@@ -135,7 +136,8 @@ export const ExportPage: Component<{ onClose: () => void }> = (props) => {
 
   createEffect(
     () => ({ shown: view(), look: settings() }),
-    ({ shown, look }) => shown?.setLook({ ...look, fov: lensAngle(look.lens) }),
+    ({ shown, look }) =>
+      shown?.setLook({ ...look, fov: lensAngle(look.lens), shadowDarkness: shadowDarkness(look.shadowStrength) }),
   );
   createEffect(
     () => ({ shown: view(), selectionOnly: settings().selectionOnly }),
@@ -272,6 +274,15 @@ export const ExportPage: Component<{ onClose: () => void }> = (props) => {
                 checked={settings().shadows && !flat()}
                 disabled={flat()}
                 onChange={(on) => change({ shadows: on })}
+              />
+              <Slide
+                label={t.shadowStrength}
+                min={0}
+                max={1}
+                step={0.02}
+                disabled={flat() || !settings().shadows}
+                value={settings().shadowStrength}
+                onInput={(shadowStrength) => change({ shadowStrength })}
               />
             </section>
 

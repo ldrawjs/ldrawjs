@@ -63,6 +63,12 @@ export interface ExportLook {
   /** As many as there are; any of them, or all, may be off. */
   readonly lamps: readonly ExportLamp[];
   readonly shadows: boolean;
+  /**
+   * How dark the shadows are, each of 1: how much of a lamp's light a part
+   * loses where another is in its way, and how dark the shadow on the
+   * ground is.
+   */
+  readonly shadowDarkness: { readonly parts: number; readonly ground: number };
   /** How wide the lens sees, top to bottom, in degrees. */
   readonly fov: number;
   /** Blur what is nearer or further than where the camera is focused. */
@@ -109,8 +115,6 @@ const VIEW_DIRECTION = new Vector3(0.62, 0.55, 1).normalize();
 const LENS = 27;
 /** How many frames a picture with depth of field is drawn again before it is taken to be right. */
 const SETTLE_FRAMES = 2;
-/** How dark the shadow on the ground is, of 1. */
-const SHADOW_DARKNESS = 0.3;
 
 /**
  * A second 3D view, for making pictures of a model and not for editing it:
@@ -172,6 +176,7 @@ export class ExportView {
     brightness: 1,
     lamps: [],
     shadows: true,
+    shadowDarkness: { parts: 1, ground: 0.3 },
     fov: LENS,
     depthOfField: false,
     blur: 0,
@@ -208,7 +213,7 @@ export class ExportView {
     this.#ground = new Mesh(
       new PlaneGeometry(1, 1),
       // Not something to be in or out of focus: see `#depthOfField`.
-      new ShadowMaterial({ opacity: SHADOW_DARKNESS, depthWrite: false }),
+      new ShadowMaterial({ opacity: 0.3, depthWrite: false }),
     );
     this.#ground.rotation.x = -Math.PI / 2;
     this.#ground.receiveShadow = true;
@@ -294,9 +299,14 @@ export class ExportView {
       lamp.intensity = set?.on ? lighting.lamp * bright * set.brightness : 0;
       lamp.castShadow = look.shadows && lamp.intensity > 0;
       lamp.shadow.radius = lighting.softness;
+      lamp.shadow.intensity = look.shadowDarkness.parts;
       shadowed ||= lamp.castShadow;
     });
     this.#ground.visible = shadowed;
+    // What a lamp's shadow loses in strength the ground's shadow loses with it, being
+    // the same shadow. The ground is drawn that much darker to end up as dark as asked.
+    const { parts, ground } = look.shadowDarkness;
+    this.#ground.material.opacity = parts > 0 ? Math.min(1, ground / parts) : 0;
 
     this.#model.traverse((object) => {
       const primitive = object.userData.primitive as PartPrimitive | undefined;

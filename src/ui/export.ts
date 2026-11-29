@@ -78,6 +78,8 @@ export interface ExportSettings {
   /** Every one of them can be off: the light all round is then all there is. */
   readonly lamps: readonly [ExportLamp, ExportLamp];
   readonly shadows: boolean;
+  /** How strong the shadows are, from 0 to 1. Half way is a shadow as a photograph of the thing would have it. */
+  readonly shadowStrength: number;
   readonly lens: ExportLens;
   /** Blur what is nearer or further than the place the camera is focused on. */
   readonly depthOfField: boolean;
@@ -104,6 +106,7 @@ export const DEFAULT_EXPORT: ExportSettings = {
     { on: false, x: -0.7, y: 0.35, z: 0.5, brightness: 0.5 },
   ],
   shadows: true,
+  shadowStrength: 0.5,
   lens: 50,
   depthOfField: false,
   blur: 0.4,
@@ -156,6 +159,7 @@ export function parseExportSettings(value: unknown): ExportSettings {
     brightness: within(given.brightness, EXPORT_BRIGHTNESS.min, EXPORT_BRIGHTNESS.max, DEFAULT_EXPORT.brightness),
     lamps: [lamp(0), lamp(1)],
     shadows: flag("shadows"),
+    shadowStrength: within(given.shadowStrength, 0, 1, DEFAULT_EXPORT.shadowStrength),
     lens: EXPORT_LENSES.find((lens) => lens === given.lens) ?? DEFAULT_EXPORT.lens,
     depthOfField: flag("depthOfField"),
     blur: within(given.blur, 0, 1, DEFAULT_EXPORT.blur),
@@ -191,6 +195,26 @@ export function withLamp(settings: ExportSettings, index: 0 | 1, changed: Partia
   const lamps: [ExportLamp, ExportLamp] = [settings.lamps[0], settings.lamps[1]];
   lamps[index] = { ...lamps[index], ...changed };
   return parseExportSettings({ ...settings, lamps });
+}
+
+/**
+ * How dark shadows are drawn for a strength from 0 to 1, each of 1: `parts`
+ * is how much of a lamp's light a part loses where another stands in its
+ * way, and `ground` how dark the shadow on the ground is.
+ *
+ * At half strength a part in shadow gets nothing of the lamp, which is how
+ * shadows are, and the ground is darkened by a third, which looks like a
+ * shadow on a light table. Below that both fade away together. Above it
+ * there is nothing more for the parts to lose, and it is the ground that
+ * goes on getting darker, to nearly black.
+ */
+export function shadowDarkness(strength: number): { readonly parts: number; readonly ground: number } {
+  const s = Math.min(1, Math.max(0, strength));
+  const tidy = (value: number) => Math.round(value * 1000) / 1000;
+  return {
+    parts: tidy(Math.min(1, s * 2)),
+    ground: tidy(s <= 0.5 ? s * 0.6 : 0.3 + (s - 0.5) * 1.2),
+  };
 }
 
 /**

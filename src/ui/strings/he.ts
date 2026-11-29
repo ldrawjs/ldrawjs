@@ -280,6 +280,7 @@ export const he: Strings = {
     },
     brightness: "בהירות",
     shadows: "צללים",
+    shadowStrength: "עוצמה",
     lamp: "תאורה",
     lampOn: "פעילה",
     lens: "עדשה",

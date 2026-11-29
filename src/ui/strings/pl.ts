@@ -289,6 +289,7 @@ export const pl: Strings = {
     },
     brightness: "Jasność",
     shadows: "Cienie",
+    shadowStrength: "Siła",
     lamp: "Światło",
     lampOn: "Włączone",
     lens: "Obiektyw",

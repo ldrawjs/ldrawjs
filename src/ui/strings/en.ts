@@ -292,6 +292,8 @@ export const en = {
     },
     brightness: "Brightness",
     shadows: "Shadows",
+    /** How strong the shadows are; under the setting that turns them on. */
+    shadowStrength: "Strength",
     /** The heading of each lamp, with its number after it: Light 1. */
     lamp: "Light",
     /** Whether a lamp is lit. */

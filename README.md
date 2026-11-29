@@ -64,7 +64,8 @@ the list of what it cannot do yet is further down, and it is not short.
   There the light is chosen (soft studio light with reflections, hard sun, or
   flat colour) and how bright it is; up to two lamps are turned on, each put
   where it is wanted with sliders for X, Y and Z, or none at all; and it is
-  set whether there are shadows, whether the lines along the edges of parts
+  set whether there are shadows and how strong they are, whether the lines
+  along the edges of parts
   show, and what is behind the model: a colour, or nothing at all. The camera
   has a choice of lenses, from 24 mm to 135 mm, and can blur what is nearer
   or further than the place it is focused on. The picture is saved as PNG or JPEG
