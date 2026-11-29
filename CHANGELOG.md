@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0](https://github.com/ldrawjs/ldrawjs/compare/studio-v0.4.0...studio-v0.5.0) (2026-11-29)
+
+
+### Features
+
+* exporter lamps, lenses and depth of field ([a45ecd2](https://github.com/ldrawjs/ldrawjs/commit/a45ecd2f2ed3353c4a1748ca46a61267ef08b366))
+* exporter shadow strength ([68d52ed](https://github.com/ldrawjs/ldrawjs/commit/68d52ed1dbffa329cab97103a848f5e985814cab))
+
+
+### Bug Fixes
+
+* place parts by dragging them from the catalog (closes [#15](https://github.com/ldrawjs/ldrawjs/issues/15)), trust studs that fit when placing a part (closes [#16](https://github.com/ldrawjs/ldrawjs/issues/16)) ([0fe2dec](https://github.com/ldrawjs/ldrawjs/commit/0fe2dec5981a93510694979cc8b2ef6672d0d770))
+
 ## [0.4.0](https://github.com/ldrawjs/ldrawjs/compare/studio-v0.3.0...studio-v0.4.0) (2026-11-29)
 
 
