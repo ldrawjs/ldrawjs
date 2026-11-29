@@ -76,6 +76,7 @@ export const de: Strings = {
       1: "Fein",
     },
     unit: "LDU",
+    toStuds: "An Noppen einrasten",
   },
 
   docks: {
@@ -182,6 +183,8 @@ export const de: Strings = {
     },
     license:
       "Der Code steht unter der MIT-Lizenz. Formen, Namen und Farben der Teile stammen aus der LDraw-Teilebibliothek, dem Werk der LDraw-Community, lizenziert unter CC BY 4.0. LDraw™ ist eine Marke, die dem Jessiman Estate gehört und von ihm lizenziert wird.",
+    connections:
+      "Wo Teile zusammenpassen, stammt aus der LDCad Shadow Library von Roland Melkert und den Mitwirkenden, lizenziert unter CC BY-SA 4.0.",
     independent:
       "Dies ist ein unabhängiges Community-Projekt. Es steht in keiner Verbindung zu einem Spielzeughersteller und wird von keinem gesponsert oder unterstützt.",
     builtWith: "Erstellt mit three.js, Solid und Vite.",

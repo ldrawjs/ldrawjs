@@ -76,6 +76,7 @@ export const ja: Strings = {
       1: "細かく",
     },
     unit: "LDU",
+    toStuds: "スタッドにスナップ",
   },
 
   docks: {
@@ -180,6 +181,8 @@ export const ja: Strings = {
     },
     license:
       "コードは MIT ライセンスで公開されています。パーツの形状、名前、カラーは LDraw パーツライブラリのもので、LDraw コミュニティによる成果物です。CC BY 4.0 でライセンスされています。LDraw™ は Jessiman Estate が所有し、ライセンスを供与している商標です。",
+    connections:
+      "パーツの接続位置の情報は、Roland Melkert 氏と貢献者による LDCad Shadow Library のもので、CC BY-SA 4.0 でライセンスされています。",
     independent:
       "これは独立したコミュニティプロジェクトです。いかなる玩具メーカーとも提携しておらず、後援や承認も受けていません。",
     builtWith: "three.js、Solid、Vite で作られています。",

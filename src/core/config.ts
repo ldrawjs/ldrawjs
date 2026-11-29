@@ -1,6 +1,6 @@
 /**
- * Where the app finds the parts library: the files that `ldraw-to-glb` and
- * `part-thumbnails` generate. The app itself has no server-side code; it only
+ * Where the app finds the parts library: the files that `ldraw-to-glb`,
+ * `part-thumbnails` and `part-connectors` generate. The app itself has no server-side code; it only
  * fetches these static files.
  *
  * The setting lives in `config.json` next to `index.html`, so the same build
@@ -22,6 +22,8 @@ export interface LibraryUrls {
   readonly colors: string;
   part(id: string): string;
   thumbnail(id: string): string;
+  /** The list of a part's connectors: its studs, the holes for them, and more. */
+  connectors(id: string): string;
 }
 
 /** Checks the contents of `config.json` and fills in what can be inferred. */
@@ -50,6 +52,7 @@ export function libraryUrls(config: AppConfig): LibraryUrls {
     colors: `${base}colors.json`,
     part: (id) => `${base}parts/${encodeURIComponent(id)}.glb`,
     thumbnail: (id) => `${base}thumbnails/${encodeURIComponent(id)}.png`,
+    connectors: (id) => `${base}connectors/${encodeURIComponent(id)}.json`,
   };
 }
 

@@ -76,6 +76,7 @@ export const it: Strings = {
       1: "Fine",
     },
     unit: "LDU",
+    toStuds: "Aggancia agli stud",
   },
 
   docks: {
@@ -180,6 +181,8 @@ export const it: Strings = {
     },
     license:
       "Il codice è rilasciato con licenza MIT. Le forme, i nomi e i colori dei pezzi provengono dalla libreria di pezzi LDraw, opera della comunità LDraw, con licenza CC BY 4.0. LDraw™ è un marchio di proprietà del Jessiman Estate, che lo concede in licenza.",
+    connections:
+      "I punti di incastro delle parti provengono dalla LDCad Shadow Library, di Roland Melkert e dei suoi collaboratori, con licenza CC BY-SA 4.0.",
     independent:
       "Questo è un progetto indipendente della comunità. Non è affiliato ad alcun produttore di giocattoli, né sponsorizzato o approvato da alcuno di essi.",
     builtWith: "Realizzato con three.js, Solid e Vite.",

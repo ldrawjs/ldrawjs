@@ -76,6 +76,7 @@ export const nl: Strings = {
       1: "Fijn",
     },
     unit: "LDU",
+    toStuds: "Vastklikken op noppen",
   },
 
   docks: {
@@ -180,6 +181,8 @@ export const nl: Strings = {
     },
     license:
       "De code is vrijgegeven onder de MIT-licentie. De vormen, namen en kleuren van de onderdelen komen uit de LDraw-onderdelenbibliotheek, het werk van de LDraw-gemeenschap, met een CC BY 4.0-licentie. LDraw™ is een handelsmerk dat eigendom is van en in licentie wordt gegeven door de Jessiman Estate.",
+    connections:
+      "Waar onderdelen aan elkaar passen, komt uit de LDCad Shadow Library van Roland Melkert en de bijdragers, onder de licentie CC BY-SA 4.0.",
     independent:
       "Dit is een onafhankelijk gemeenschapsproject. Het is niet verbonden aan, gesponsord door of goedgekeurd door een speelgoedfabrikant.",
     builtWith: "Gemaakt met three.js, Solid en Vite.",

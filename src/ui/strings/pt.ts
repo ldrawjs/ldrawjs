@@ -79,6 +79,7 @@ export const pt: Strings = {
       1: "Fino",
     },
     unit: "LDU",
+    toStuds: "Encaixar nos pinos",
   },
 
   docks: {
@@ -183,6 +184,8 @@ export const pt: Strings = {
     },
     license:
       "O código é distribuído sob a licença MIT. As formas, os nomes e as cores das peças vêm da biblioteca de peças LDraw, obra da comunidade LDraw, licenciada sob CC BY 4.0. LDraw™ é uma marca de propriedade do Jessiman Estate, que a licencia.",
+    connections:
+      "Os pontos de encaixe das peças vêm da LDCad Shadow Library, de Roland Melkert e colaboradores, licenciada sob CC BY-SA 4.0.",
     independent:
       "Este é um projeto comunitário independente. Não é afiliado a nenhum fabricante de brinquedos, nem patrocinado ou endossado por nenhum.",
     builtWith: "Feito com three.js, Solid e Vite.",

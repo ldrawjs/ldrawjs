@@ -76,6 +76,7 @@ export const he: Strings = {
       1: "עדין",
     },
     unit: "LDU",
+    toStuds: "הצמדה לסטאדים",
   },
 
   docks: {
@@ -179,6 +180,8 @@ export const he: Strings = {
     },
     license:
       "הקוד משוחרר ברישיון MIT. צורות החלקים, שמותיהם וצבעיהם מגיעים מספריית החלקים של LDraw, פרי עבודתה של קהילת LDraw, ברישיון CC BY 4.0. הסימן LDraw™ הוא סימן מסחרי בבעלות Jessiman Estate וברישיונה.",
+    connections:
+      "המידע על המקומות שבהם חלקים מתחברים מגיע מ-LDCad Shadow Library, מאת Roland Melkert והתורמים לה, ברישיון CC BY-SA 4.0.",
     independent: "זהו פרויקט קהילתי עצמאי. הוא אינו קשור לאף יצרן צעצועים, אינו ממומן על ידו ואינו זוכה לחסותו.",
     builtWith: "נבנה בעזרת three.js, Solid ו־Vite.",
   },

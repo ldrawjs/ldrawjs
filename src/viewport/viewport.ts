@@ -22,8 +22,13 @@ import {
 
 import {
   ORIGIN,
+  parseStuds,
   placedBox,
+  placeStuds,
   relativeBox,
+  StudField,
+  studMates,
+  studsFrom,
   unionBoxes,
   type Box,
   type EditorDocument,
@@ -31,12 +36,13 @@ import {
   type Matrix3,
   type PartInstance,
   type PointXZ,
+  type StudPoint,
   type Vec3,
 } from "../core";
 import { fromScenePosition, LDU, STUD, toSceneMatrix, toScenePosition } from "./ldraw-space";
 import { MaterialLibrary, type Look } from "./materials";
 import { PartCache, type PartPrimitive, type PartTemplate } from "./part-cache";
-import { besideFace, floorUnder, restingY, snapToGrid, standingY, supportPoints } from "./placement";
+import { besideFace, floorUnder, freeOrigin, restingY, snapToGrid, standingY, supportPoints } from "./placement";
 
 /** A part the user is about to place: it follows the cursor until dropped. */
 export interface PlacementRequest {
@@ -108,6 +114,8 @@ interface Placement {
   readonly ghost: Group;
   /** The box around the part as it will be placed; known once its file has loaded. */
   box: Box | null;
+  /** Its studs and stud holes, turned the way it will be placed; none until they are known. */
+  studs: readonly StudPoint[];
   /** Where a click would drop the part; null while the cursor is off the model. */
   position: Vec3 | null;
 }
@@ -143,6 +151,8 @@ type Gesture =
       readonly grab: PointXZ;
       /** Everything a dragged part can land on: all surfaces but its own. */
       readonly surfaces: Mesh[];
+      /** The studs and stud holes of everything being dragged, relative to `start`. */
+      readonly studs: readonly StudPoint[];
       delta: Vec3;
     };
 
@@ -152,6 +162,26 @@ type Gesture =
  * build larger with it; a smaller one, or none, leaves this much.
  */
 const BUILD_AREA = 64 * 20;
+/**
+ * A part is pulled onto studs no further than this from where it is held,
+ * along X and along Z (LDU): half the way from one stud to the next, so
+ * that over a studded surface there is always one within reach.
+ */
+const STUD_REACH = 10;
+/**
+ * Studs that meet put a part at a height of their own. It is taken only if
+ * it is this near to where the part would come to rest anyway (LDU; half a
+ * plate), which is what keeps a part off a stud that is buried under others.
+ */
+const STUD_SLACK = 4;
+/**
+ * A stud, for telling its side from the side of a part (LDU): how far its
+ * surface is from its middle, how high it stands, and how much is allowed
+ * for a point that was found by a ray and is not exactly on it.
+ */
+const STUD_SIZE = { radius: 6.5, height: 4, slack: 0.5 };
+/** How many places that studs offer are looked at, the nearest first, before giving up on them. */
+const STUD_PLACES = 6;
 /** How far the lines of a grid in a colour of the user's are taken towards the background. */
 const GRID_FADE = 0.4;
 /** Where the camera sits relative to what it looks at: in front, to the right, above. */
@@ -246,6 +276,14 @@ export class Viewport {
 
   #placement: Placement | null = null;
   #snapStep = 20;
+  #studSnap = true;
+  readonly #fetchConnectors: (id: string) => Promise<unknown>;
+  /** The studs and stud holes of each kind of part whose list has arrived, relative to the part. */
+  readonly #studs = new Map<string, readonly StudPoint[]>();
+  /** The kinds of part whose list has been asked for. */
+  readonly #studsAsked = new Set<string>();
+  /** The studs of the whole model, where they are now; made again when the model changes. */
+  #studField: StudField | null = null;
   /** The surfaces a click can land on; rebuilt when the model changes. */
   #pickables: Mesh[] | null = null;
   #gesture: Gesture | null = null;
@@ -264,6 +302,7 @@ export class Viewport {
     this.backend = "isWebGPUBackend" in renderer.backend ? "WebGPU" : "WebGL 2";
     this.#materials = new MaterialLibrary(options.library.colors);
     this.#parts = new PartCache(options.library.fetchPart);
+    this.#fetchConnectors = options.library.fetchConnectors;
 
     this.#scene.add(new HemisphereLight(0xffffff, 0x9a9a9a, 1.9));
     const key = new DirectionalLight(0xffffff, 2.2);
@@ -335,8 +374,9 @@ export class Viewport {
     ghost.matrixAutoUpdate = false;
     ghost.visible = false;
     this.#scene.add(ghost);
-    const placement: Placement = { request, ghost, box: null, position: null };
+    const placement: Placement = { request, ghost, box: null, studs: this.#studsOf(request), position: null };
     this.#placement = placement;
+    this.#wantStuds(request.part);
 
     this.#parts.get(request.part).then(
       (template) => {
@@ -358,6 +398,57 @@ export class Viewport {
   /** The horizontal distance, in LDU, that parts snap to. */
   setSnapStep(step: number): void {
     this.#snapStep = step;
+  }
+
+  /**
+   * Whether a part held over the studs of another is pulled onto them. Where
+   * no studs meet, and when this is off, parts go by the snap step.
+   */
+  setStudSnap(on: boolean): void {
+    this.#studSnap = on;
+  }
+
+  /** The studs of a part about to be placed, turned the way it will be; none if its list is not here. */
+  #studsOf(request: PlacementRequest): StudPoint[] {
+    return placeStuds(this.#studs.get(request.part) ?? [], ORIGIN, request.rotation);
+  }
+
+  /**
+   * Asks for the list of a kind of part's connectors, once. Until it comes,
+   * and if it never does, the part joins nothing and goes by the grid: the
+   * library may be older than the part, or have nothing to say of it.
+   */
+  #wantStuds(part: string): void {
+    if (this.#studsAsked.has(part)) return;
+    this.#studsAsked.add(part);
+    this.#fetchConnectors(part).then(
+      (file) => {
+        if (this.#disposed) return;
+        this.#studs.set(part, parseStuds(file));
+        this.#studField = null;
+        const placement = this.#placement;
+        if (placement?.request.part === part) {
+          placement.studs = this.#studsOf(placement.request);
+          if (this.#lastPointer) this.#aimPlacement(this.#lastPointer);
+        }
+      },
+      () => {},
+    );
+  }
+
+  /** The studs and stud holes of every part of the model that can be seen, where they are now. */
+  #field(): StudField {
+    if (!this.#studField) {
+      const field = new StudField();
+      for (const placed of this.#placed.values()) {
+        const studs = this.#studs.get(placed.instance.part);
+        // A hidden part cannot be built on.
+        if (!studs?.length || !placed.group.visible) continue;
+        field.add(placed.instance.id, placeStuds(studs, placed.instance.position, placed.instance.rotation));
+      }
+      this.#studField = field;
+    }
+    return this.#studField;
   }
 
   /**
@@ -423,6 +514,8 @@ export class Viewport {
 
   /** Brings the scene in line with the document. */
   readonly #sync = (): void => {
+    // Whatever changed, the studs may no longer be where they were.
+    this.#studField = null;
     if (this.#document.generation !== this.#generation) {
       // A different model: whatever was being dragged is gone, and the camera
       // should find the new one once its parts have loaded.
@@ -500,6 +593,7 @@ export class Viewport {
   /** Loads the part's geometry, if needed, and puts it in the placed group. */
   #fill(placed: Placed): void {
     const instance = placed.instance;
+    this.#wantStuds(instance.part);
     this.#loading++;
     this.#parts
       .get(instance.part)
@@ -733,6 +827,12 @@ export class Viewport {
     if (!around) return;
 
     const start = held.instance.position;
+    const studs: StudPoint[] = [];
+    for (const id of ids) {
+      const instance = this.#placed.get(id)?.instance;
+      const own = instance && this.#studs.get(instance.part);
+      if (instance && own) studs.push(...placeStuds(own, instance.position, instance.rotation));
+    }
     this.#gesture = {
       kind: "move",
       ids,
@@ -740,13 +840,14 @@ export class Viewport {
       box: relativeBox(around, start),
       grab: { x: point[0] - start[0], z: point[2] - start[2] },
       surfaces: this.#surfaces().filter((surface) => !ids.has(surface.userData.partId as string)),
+      studs: studsFrom(studs, start),
       delta: ORIGIN,
     };
   }
 
   /** Previews the dragged parts where they would land. */
   #dragMove(gesture: Extract<Gesture, { kind: "move" }>, event: PointerEvent): void {
-    const target = this.#dropPosition(event, gesture.box, gesture.surfaces, gesture.grab);
+    const target = this.#dropPosition(event, gesture.box, gesture.surfaces, gesture.studs, gesture.grab, gesture.ids);
     if (!target) return;
     gesture.delta = [
       round(target[0] - gesture.start[0]),
@@ -845,7 +946,7 @@ export class Viewport {
   #aimPlacement(event: PointerEvent): void {
     const placement = this.#placement;
     if (!placement?.box) return;
-    placement.position = this.#dropPosition(event, placement.box, this.#surfaces());
+    placement.position = this.#dropPosition(event, placement.box, this.#surfaces(), placement.studs);
     placement.ghost.visible = placement.position !== null;
     if (placement.position) {
       placement.ghost.matrix.fromArray(toSceneMatrix(placement.position, placement.request.rotation));
@@ -855,23 +956,33 @@ export class Viewport {
   }
 
   /**
-   * Where a box lands if dropped at the cursor: on the grid, on top of
-   * whatever of `surfaces` is under it. `grab` is the point of the box to
-   * keep under the cursor (its middle if not given). Null when the cursor is
-   * not over the floor or the model.
+   * Where a box lands if dropped at the cursor: on top of whatever of
+   * `surfaces` is under it, with its studs on the studs there if some are
+   * near (`studs` are its own, relative to its origin), and on the grid
+   * otherwise. `grab` is the point of the box to keep under the cursor (its
+   * middle if not given), `moving` the parts that are going with it. Null
+   * when the cursor is not over the floor or the model.
    */
-  #dropPosition(event: PointerEvent, box: Box, surfaces: Mesh[], grab?: PointXZ): Vec3 | null {
+  #dropPosition(
+    event: PointerEvent,
+    box: Box,
+    surfaces: Mesh[],
+    studs: readonly StudPoint[],
+    grab?: PointXZ,
+    moving?: ReadonlySet<string>,
+  ): Vec3 | null {
     this.#aim(event);
     let cursor: PointXZ | null = null;
 
     const hit = this.#raycaster.intersectObjects(surfaces, false)[0];
     if (hit) {
-      const [x, , z] = fromScenePosition(hit.point.x, hit.point.y, hit.point.z);
+      const [x, y, z] = fromScenePosition(hit.point.x, hit.point.y, hit.point.z);
       const normal = hit.face
         ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
         : new Vector3(0, 1, 0);
-      if (normal.y > 0.5) {
-        // On top of a part.
+      if (normal.y > 0.5 || this.#onStud([x, y, z], moving)) {
+        // On top of a part. The side of a stud is part of the top it stands on:
+        // seen at a slant, studs are most of what the cursor meets there.
         cursor = { x, z };
       } else if (normal.y > -0.5) {
         // On the side of a part: stand next to it. LDraw's Z runs the other way.
@@ -890,15 +1001,47 @@ export class Viewport {
     const reach = this.#reach();
     if (Math.abs(cursor.x) > reach || Math.abs(cursor.z) > reach) return null;
 
-    const origin = snapToGrid(cursor, box, this.#snapStep, grab);
-    // The highest part under the box, if there is any; otherwise the floor.
-    let height: number | null = null;
-    for (const point of supportPoints(origin, box)) {
-      const here = this.#heightAt(point, surfaces);
-      if (here !== null && here > this.#floor) height = Math.max(height ?? here, here);
+    /** The origin height at which the box comes to rest when its origin is over a place. */
+    const restingAt = (origin: PointXZ): number => {
+      // The highest part under the box, if there is any; otherwise the floor.
+      let height: number | null = null;
+      for (const point of supportPoints(origin, box)) {
+        const here = this.#heightAt(point, surfaces);
+        if (here !== null && here > this.#floor) height = Math.max(height ?? here, here);
+      }
+      return height === null ? standingY(this.#floor, box) : restingY(height, box);
+    };
+
+    if (this.#studSnap && studs.length > 0) {
+      // Studs under others are as near as the ones on top. The one to take is the one
+      // that leaves the part where it would rest; several heights share a place, and
+      // what a place rests at is looked up once.
+      const rests = new Map<string, number>();
+      const free = freeOrigin(cursor, box, grab);
+      for (const mate of studMates(studs, this.#field(), free, STUD_REACH, moving)) {
+        const place = `${mate[0]},${mate[2]}`;
+        let rest = rests.get(place);
+        if (rest === undefined) {
+          if (rests.size === STUD_PLACES) break;
+          rests.set(place, (rest = restingAt({ x: mate[0], z: mate[2] })));
+        }
+        if (Math.abs(mate[1] - rest) <= STUD_SLACK) return mate;
+      }
     }
-    const y = height === null ? standingY(this.#floor, box) : restingY(height, box);
-    return [origin.x, y, origin.z];
+
+    const origin = snapToGrid(cursor, box, this.#snapStep, grab);
+    return [origin.x, restingAt(origin), origin.z];
+  }
+
+  /** Whether a point on the model is on an upright stud, and not on the body of a part. */
+  #onStud(point: Vec3, moving?: ReadonlySet<string>): boolean {
+    for (const { owner, point: stud } of this.#field().near({ x: point[0], z: point[2] }, STUD_SIZE.radius)) {
+      if (!stud.male || stud.direction[1] > -0.999 || moving?.has(owner)) continue;
+      // -Y is up: the stud reaches from its position to its height above it.
+      const above = stud.position[1] - point[1];
+      if (above > -STUD_SIZE.slack && above < STUD_SIZE.height + STUD_SIZE.slack) return true;
+    }
+    return false;
   }
 
   /**

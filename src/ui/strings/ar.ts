@@ -76,6 +76,7 @@ export const ar: Strings = {
       1: "دقيق",
     },
     unit: "LDU",
+    toStuds: "المحاذاة إلى النتوءات",
   },
 
   docks: {
@@ -179,6 +180,8 @@ export const ar: Strings = {
     },
     license:
       "الشيفرة منشورة برخصة MIT. أشكال القطع وأسماؤها وألوانها مصدرها مكتبة قطع LDraw، وهي من عمل مجتمع LDraw، برخصة CC BY 4.0. العلامة LDraw™ علامة تجارية يملكها Jessiman Estate ويرخّصها.",
+    connections:
+      "معلومات مواضع اتصال القطع مأخوذة من LDCad Shadow Library، من عمل Roland Melkert والمساهمين فيها، بترخيص CC BY-SA 4.0.",
     independent: "هذا مشروع مجتمعي مستقل. لا يتبع أي شركة مصنّعة للألعاب، ولا يحظى برعايتها أو تأييدها.",
     builtWith: "بُني باستخدام three.js و Solid و Vite.",
   },

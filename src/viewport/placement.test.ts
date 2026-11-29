@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Box } from "../core";
-import { besideFace, floorUnder, restingY, snapToGrid, standingY, supportPoints } from "./placement";
+import { besideFace, floorUnder, freeOrigin, restingY, snapToGrid, standingY, supportPoints } from "./placement";
 
 type Footprint = Box;
 
@@ -19,6 +19,17 @@ function edges(origin: { x: number; z: number }, footprint: Footprint) {
     front: origin.z + footprint.max[2],
   };
 }
+
+describe("freeOrigin", () => {
+  it("puts the middle of the part under the cursor, with nothing snapped", () => {
+    expect(freeOrigin({ x: 3.4, z: -7.2 }, BRICK_2X4)).toEqual({ x: 3.4, z: -7.2 });
+  });
+
+  it("keeps the point the part was taken by under the cursor", () => {
+    // Taken by a corner 30 along and 10 across from its origin.
+    expect(freeOrigin({ x: 100, z: 50 }, BRICK_2X4, { x: 30, z: 10 })).toEqual({ x: 70, z: 40 });
+  });
+});
 
 describe("snapToGrid", () => {
   it("puts the edges of a 2 x 4 on stud lines", () => {

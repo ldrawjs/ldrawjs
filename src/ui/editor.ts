@@ -102,6 +102,12 @@ export interface Editor {
   readonly snapStep: Accessor<SnapStep>;
   setSnapStep(step: SnapStep): void;
   /**
+   * Whether a part held over the studs of another is pulled onto them. On
+   * as the app starts. Where no studs meet, parts go by the snap step.
+   */
+  readonly studSnap: Accessor<boolean>;
+  setStudSnap(on: boolean): void;
+  /**
    * The part chosen in the catalog. While there is one, the 3D view is
    * placing it: it follows the cursor and every click drops a copy.
    */
@@ -240,6 +246,7 @@ export function createEditor(document: EditorDocument, library: Library): Editor
   const [modelName, setModelName] = createSignal(document.name);
   const [modified, setModified] = createSignal(document.isModified);
   const [snapStep, setSnapStep] = createSignal<SnapStep>(20);
+  const [studSnap, setStudSnap] = createSignal(true);
   const [pickedPart, setPickedPart] = createSignal<CatalogPart | null>(null);
   const [currentColor, setCurrentColor] = createSignal(DEFAULT_COLOR);
   const [placementRotation, setPlacementRotation] = createSignal<Matrix3>(IDENTITY_ROTATION);
@@ -361,6 +368,8 @@ export function createEditor(document: EditorDocument, library: Library): Editor
       now.step = step;
       setSnapStep(step);
     },
+    studSnap,
+    setStudSnap: (on) => void setStudSnap(on),
     pickedPart,
     pickPart: (part) => {
       now.picked = part;
