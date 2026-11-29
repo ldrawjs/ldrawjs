@@ -51,6 +51,17 @@ export interface PlacementRequest {
  */
 export type SelectMode = "replace" | "add" | "toggle";
 
+/** How the floor grid is drawn. It is there to be looked at; where parts land is not its doing. */
+export interface GridLook {
+  readonly visible: boolean;
+  /** From one edge to the other, in LDU. */
+  readonly size: number;
+  /** From one line to the next, in LDU. */
+  readonly spacing: number;
+  /** A CSS colour, or null for the colours of the page's stylesheet. */
+  readonly color: string | null;
+}
+
 export interface ViewportOptions {
   readonly canvas: HTMLCanvasElement;
   readonly document: EditorDocument;
@@ -135,8 +146,14 @@ type Gesture =
       delta: Vec3;
     };
 
-/** The floor grid spans this many studs in each direction. */
-const GRID_STUDS = 64;
+/**
+ * How far across the floor parts can be put down, in LDU: 64 studs, which is
+ * also the grid as the app starts with it. A larger grid makes the room to
+ * build larger with it; a smaller one, or none, leaves this much.
+ */
+const BUILD_AREA = 64 * 20;
+/** How far the lines of a grid in a colour of the user's are taken towards the background. */
+const GRID_FADE = 0.4;
 /** Where the camera sits relative to what it looks at: in front, to the right, above. */
 const VIEW_DIRECTION = new Vector3(0.62, 0.55, 1).normalize();
 /** A press and release closer together than this, in pixels, is a click, not a drag. */
@@ -214,6 +231,7 @@ export class Viewport {
   readonly #extent = new Sphere();
 
   #grid: GridHelper | undefined;
+  #gridLook: GridLook = { visible: true, size: BUILD_AREA, spacing: 20, color: null };
   /**
    * How high the floor is, in LDU above the model's zero level. Zero, or
    * lower for a model that reaches below zero; set when a model is loaded.
@@ -558,7 +576,7 @@ export class Viewport {
 
   /** Recomputes what the camera's depth range has to cover. */
   #updateExtent(): void {
-    const half = (GRID_STUDS * STUD) / 2;
+    const half = this.#reach() * LDU;
     const y = this.#floor * LDU;
     const bounds = this.#modelBounds();
     bounds.expandByPoint(new Vector3(-half, y, -half)).expandByPoint(new Vector3(half, y, half));
@@ -873,7 +891,7 @@ export class Viewport {
       cursor = { x, z };
     }
     // Looking towards the horizon, the floor under the cursor can be far away.
-    const reach = (GRID_STUDS / 2) * 20;
+    const reach = this.#reach();
     if (Math.abs(cursor.x) > reach || Math.abs(cursor.z) > reach) return null;
 
     const origin = snapToGrid(cursor, box, this.#snapStep, grab);
@@ -941,26 +959,60 @@ export class Viewport {
     this.#applyTheme();
   }
 
+  /**
+   * How the floor grid is drawn from now on: whether it is, how far it
+   * reaches, how close its lines are, and in what colour.
+   */
+  setGrid(look: GridLook): void {
+    this.#gridLook = look;
+    this.#drawGrid();
+    // A larger grid is further to see across.
+    this.#updateExtent();
+    this.#requestRender();
+  }
+
+  /** How far from the middle of the floor a part can be put down, in LDU. */
+  #reach(): number {
+    return Math.max(BUILD_AREA, this.#gridLook.size) / 2;
+  }
+
+  /** A colour of the page's stylesheet, as the canvas has it. */
+  #themeColor(name: string, fallback: string): string {
+    return getComputedStyle(this.#canvas).getPropertyValue(name).trim() || fallback;
+  }
+
   /** Takes the background, grid and highlight colours from the page's stylesheet. */
   readonly #applyTheme = (): void => {
-    const style = getComputedStyle(this.#canvas);
-    const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+    this.#scene.background = new Color(this.#themeColor("--viewport-bg", "#101216"));
+    this.#materials.setHighlight(this.#themeColor("--accent", "#4c8dff"));
+    this.#drawGrid();
+    this.#requestRender();
+  };
 
-    this.#scene.background = new Color(read("--viewport-bg", "#101216"));
-    this.#materials.setHighlight(read("--accent", "#4c8dff"));
+  /** Makes the floor grid again, as its settings and the page's colours now have it. */
+  #drawGrid(): void {
     if (this.#grid) {
       this.#scene.remove(this.#grid);
       this.#grid.dispose();
+      this.#grid = undefined;
     }
-    // One cell per stud, with the lines through the origin emphasised.
-    this.#grid = new GridHelper(
-      GRID_STUDS * STUD,
-      GRID_STUDS,
-      read("--viewport-grid-strong", "#4a505c"),
-      read("--viewport-grid", "#2a2e36"),
-    );
+    const { visible, size, spacing, color } = this.#gridLook;
+    if (!visible) return;
+
+    let strong: Color;
+    let faint: Color;
+    if (color === null) {
+      strong = new Color(this.#themeColor("--viewport-grid-strong", "#4a505c"));
+      faint = new Color(this.#themeColor("--viewport-grid", "#2a2e36"));
+    } else {
+      // One colour was chosen, and the grid needs two. The lines through the middle have it
+      // as it is; the others have it part of the way to the background, whichever that is.
+      strong = new Color(color);
+      faint = strong.clone().lerp(new Color(this.#themeColor("--viewport-bg", "#101216")), GRID_FADE);
+    }
+    // The lines through the origin are emphasised.
+    this.#grid = new GridHelper(size * LDU, Math.round(size / spacing), strong, faint);
     this.#grid.position.y = this.#floor * LDU;
     this.#scene.add(this.#grid);
-    this.#requestRender();
-  };
+  }
 }

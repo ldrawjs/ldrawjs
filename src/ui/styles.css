@@ -907,6 +907,23 @@ button.swatch.selected {
 
 /* ---- Menu at the cursor -------------------------------------------------- */
 
+/*
+ * The field behind View → Grid Color → Custom. A browser puts its colour
+ * picker up beside the field it belongs to, so the field sits where the menu
+ * dropped from, under the bar; it is not itself to be seen or pressed.
+ */
+.grid-color-well {
+  position: fixed;
+  inset-block-start: 30px;
+  inset-inline-start: 150px;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .context-menu {
   position: fixed;
   z-index: 100;

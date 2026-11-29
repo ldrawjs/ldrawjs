@@ -45,6 +45,12 @@ the list of what it cannot do yet is further down, and it is not short.
 - **Light and dark.** The app follows the system's colour scheme. The
   **View → Color Mode** sets it to light or dark instead, and the browser
   remembers the choice.
+- **Floor grid.** The **View** menu shows or hides the grid of the 3D view
+  and sets how far it reaches (32 to 256 studs), how close its lines are (from
+  every half stud to every eight) and its colour: the one that goes with light
+  or dark, a named one, or any other from the browser's colour picker. A grid
+  larger than 64 studs gives that much more room to build on. The browser
+  remembers the settings.
 - **Colours.** The LDraw palette of 320 colours, grouped and searchable. A
   click paints the selected parts.
 - **Files.** Opens and saves LDraw models (`.ldr`, `.mpd`), so models move

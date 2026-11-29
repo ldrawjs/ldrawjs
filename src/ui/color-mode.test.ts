@@ -2,6 +2,7 @@ import { createRoot, flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 
 import { createColorMode, parseColorMode, type ColorModeControl } from "./color-mode";
+import { DEFAULT_GRID, type GridControl } from "./grid";
 import { isCommand, isSubmenu, viewMenu } from "./menu";
 
 /** Stands in for the browser's storage, which Node does not have. Returns what was stored. */
@@ -66,9 +67,17 @@ describe("the View menu", () => {
     return control;
   }
 
+  /** The menu has the grid's lines too; they are not what is looked at here. */
+  const grid: GridControl = {
+    settings: () => DEFAULT_GRID,
+    current: () => DEFAULT_GRID,
+    set: () => {},
+    pickColor: () => {},
+  };
+
   /** The lines of the Color Mode submenu. */
   const modes = (colorMode: ColorModeControl) =>
-    viewMenu(colorMode)
+    viewMenu(colorMode, grid)
       .filter(isSubmenu)
       .find((item) => item.label === "Color Mode")!
       .items.filter(isCommand);

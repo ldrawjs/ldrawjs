@@ -4,6 +4,14 @@ import { COLOR_MODES, type ColorModeControl } from "./color-mode";
 import { PANELS } from "./docks";
 import { SNAP_STEPS, type Editor } from "./editor";
 import type { FileActions } from "./files";
+import {
+  GRID_COLOR_NAMES,
+  GRID_COLORS,
+  GRID_SIZES,
+  GRID_SPACINGS,
+  gridColorName,
+  type GridControl,
+} from "./grid";
 import { keyOf } from "./keyboard";
 import { LANGUAGE_IDS, LANGUAGES, type LanguageControl } from "./language";
 import { strings } from "./strings";
@@ -163,9 +171,77 @@ function colorModeMenu(colorMode: ColorModeControl): Submenu {
   };
 }
 
-/** The View menu: how the app is drawn. */
-export function viewMenu(colorMode: ColorModeControl): MenuItem[] {
-  return [colorModeMenu(colorMode)];
+/**
+ * The floor grid of the 3D view: whether it is drawn, and how. While it is
+ * not drawn the rest is greyed out, since none of it would show.
+ */
+function gridItems(grid: GridControl): MenuItem[] {
+  const t = strings.topBar.view.grid;
+  const now = grid.current();
+  const unit = strings.snap.unit;
+  const named = gridColorName(now.color);
+  return [
+    { label: t.show, enabled: true, checked: now.visible, run: () => grid.set({ visible: !grid.current().visible }) },
+    {
+      label: t.size,
+      enabled: now.visible,
+      items: GRID_SIZES.map((size) => ({
+        label: t.sizes[size],
+        detail: `${size} ${unit}`,
+        enabled: true,
+        checked: now.size === size,
+        radio: true,
+        run: () => grid.set({ size }),
+      })),
+    },
+    {
+      label: t.spacing,
+      enabled: now.visible,
+      items: GRID_SPACINGS.map((spacing) => ({
+        label: t.spacings[spacing],
+        detail: `${spacing} ${unit}`,
+        enabled: true,
+        checked: now.spacing === spacing,
+        radio: true,
+        run: () => grid.set({ spacing }),
+      })),
+    },
+    {
+      label: t.color,
+      enabled: now.visible,
+      items: [
+        // The colours that go with the light or dark of the page.
+        {
+          label: t.colors.auto,
+          enabled: true,
+          checked: now.color === null,
+          radio: true,
+          run: () => grid.set({ color: null }),
+        },
+        ...GRID_COLOR_NAMES.map((name) => ({
+          label: t.colors[name],
+          enabled: true,
+          checked: named === name,
+          radio: true,
+          run: () => grid.set({ color: GRID_COLORS[name] }),
+        })),
+        "separator",
+        // Any colour at all, from the browser's own picker. Ticked when the colour is none of those above.
+        {
+          label: t.colors.custom,
+          enabled: true,
+          checked: now.color !== null && named === null,
+          radio: true,
+          run: grid.pickColor,
+        },
+      ],
+    },
+  ];
+}
+
+/** The View menu: how the app is drawn, and the floor grid of the 3D view. */
+export function viewMenu(colorMode: ColorModeControl, grid: GridControl): MenuItem[] {
+  return [colorModeMenu(colorMode), "separator", ...gridItems(grid)];
 }
 
 /** The languages the interface has, each under its own name for itself, the one in force ticked. */

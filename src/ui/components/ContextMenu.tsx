@@ -120,7 +120,8 @@ export const ContextMenu: Component<{ request: MenuRequest; onClose: () => void 
 
   /** The cursor has come onto a line of the menu itself. */
   const onEnter = (item: MenuCommand | Submenu, line: HTMLButtonElement) => {
-    if (isSubmenu(item)) return openSubmenu(item, line, false);
+    // A line that is greyed out is still told of the cursor; its submenu stays in.
+    if (isSubmenu(item) && item.enabled) return openSubmenu(item, line, false);
     // On its way to the submenu the cursor may cross other lines; only one it stays on closes it.
     if (open() && grace === undefined) grace = setTimeout(closeSubmenu, SUBMENU_GRACE_MS);
   };

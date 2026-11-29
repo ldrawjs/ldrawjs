@@ -3,6 +3,7 @@ import { For, useContext, type Component } from "solid-js";
 import { ColorModeContext } from "../color-mode";
 import { EditorContext } from "../editor";
 import { FilesContext } from "../files";
+import { GridContext } from "../grid";
 import { LanguageContext } from "../language";
 import { editMenu, fileMenu, helpMenu, MenuContext, viewMenu, windowMenu, type MenuItem } from "../menu";
 import { strings } from "../strings";
@@ -27,13 +28,14 @@ export const TopBar: Component = () => {
   const menu = useContext(MenuContext);
   const workspace = useContext(WorkspaceContext);
   const colorMode = useContext(ColorModeContext);
+  const grid = useContext(GridContext);
   const language = useContext(LanguageContext);
   let bar: HTMLElement | undefined;
 
   const itemsOf = (id: MenuId): MenuItem[] => {
     if (id === "file") return fileMenu(files);
     if (id === "edit") return editMenu(editor);
-    if (id === "view") return viewMenu(colorMode);
+    if (id === "view") return viewMenu(colorMode, grid);
     if (id === "window") return windowMenu(workspace);
     return helpMenu(editor, language);
   };

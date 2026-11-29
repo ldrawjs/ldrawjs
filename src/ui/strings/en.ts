@@ -32,6 +32,37 @@ export const en = {
         dark: "Dark",
         system: "System",
       },
+      grid: {
+        show: "Show Grid",
+        size: "Grid Size",
+        /** By the grid's width in LDU: 1280 is 64 studs. */
+        sizes: {
+          640: "32 Studs",
+          1280: "64 Studs",
+          2560: "128 Studs",
+          5120: "256 Studs",
+        },
+        /** How close the lines are. The menu calls it density; the lists go by the gap between two lines, in LDU. */
+        spacing: "Grid Density",
+        spacings: {
+          10: "Every 1/2 Stud",
+          20: "Every Stud",
+          40: "Every 2 Studs",
+          80: "Every 4 Studs",
+          160: "Every 8 Studs",
+        },
+        color: "Grid Color",
+        /** "auto" is the colours that go with light or dark; "custom" opens the browser's colour picker. */
+        colors: {
+          auto: "Automatic",
+          gray: "Gray",
+          blue: "Blue",
+          green: "Green",
+          red: "Red",
+          yellow: "Yellow",
+          custom: "Custom…",
+        },
+      },
     },
     help: {
       shortcuts: "Keyboard and Mouse",
