@@ -70,8 +70,8 @@ export const PartGrid: Component<{
                 onClick={() => props.onPick(part)}
               >
                 <img src={props.thumbnailUrl(part.id)} alt="" loading="lazy" decoding="async" draggable={false} />
-                <span class="part-id">{part.id}</span>
-                <span class="part-name">{part.description}</span>
+                <span class="part-id" dir="ltr">{part.id}</span>
+                <span class="part-name" dir="ltr">{part.description}</span>
               </button>
             )}
           </For>

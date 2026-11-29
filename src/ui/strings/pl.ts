@@ -1,0 +1,250 @@
+import type { Strings } from "./en";
+
+/**
+ * The interface in Polish. The names of parts and colours come from the
+ * library, and stay as it has them.
+ *
+ * A count is followed by "szt." (pieces) and not by the word for parts: that
+ * word changes its ending with the number before it, in more ways than the
+ * two the table has room for.
+ */
+export const pl: Strings = {
+  appName: "ldrawjs studio",
+
+  topBar: {
+    menus: {
+      file: "Plik",
+      edit: "Edycja",
+      view: "Widok",
+      window: "Okno",
+      help: "Pomoc",
+    },
+    file: {
+      newModel: "Nowy",
+      open: "Otwórz…",
+      save: "Zapisz",
+      saveAs: "Zapisz jako…",
+    },
+    edit: {
+      undo: "Cofnij",
+      redo: "Ponów",
+      turnLeft: "Obróć w lewo",
+      turnRight: "Obróć w prawo",
+    },
+    view: {
+      colorMode: "Tryb kolorów",
+      colorModes: {
+        light: "Jasny",
+        dark: "Ciemny",
+        system: "Systemowy",
+      },
+    },
+    help: {
+      shortcuts: "Klawiatura i mysz",
+      language: "Język",
+      about: "O ldrawjs studio",
+    },
+  },
+
+  snap: {
+    title: "Przyciąganie",
+    steps: {
+      20: "1 wypustka",
+      10: "1/2 wypustki",
+      5: "1/4 wypustki",
+      1: "Dokładne",
+    },
+    unit: "LDU",
+  },
+
+  docks: {
+    fold: "Zwiń",
+    unfold: "Rozwiń",
+    close: "Zamknij",
+    resetLayout: "Przywróć układ",
+  },
+
+  parts: {
+    title: "Części",
+    searchPlaceholder: "Szukaj części",
+    category: "Kategoria",
+    allCategories: "Wszystkie kategorie",
+    showPatterns: "Z nadrukiem",
+    showStickers: "Naklejki",
+    showSecondary: "Aliasy",
+    countOne: "szt.",
+    countMany: "szt.",
+    noMatches: "Brak pasujących części.",
+    loading: "Wczytywanie katalogu części…",
+    failed: "Nie udało się wczytać katalogu części.",
+  },
+
+  viewport: {
+    label: "Widok 3D",
+    starting: "Uruchamianie widoku 3D…",
+    failed: "Nie udało się uruchomić widoku 3D.",
+  },
+
+  files: {
+    opened: "Otwarto",
+    saved: "Zapisano",
+    downloaded: "Pobrano",
+    parts: "szt.",
+    submodelsMerged: "podmodeli scalono w jeden model",
+    linesDropped: "wierszy w podmodelach pominięto",
+    partsUnknown: "szt. spoza biblioteki",
+    failed: "To się nie udało",
+    discardChanges: "Ten model ma niezapisane zmiany. Odrzucić je?",
+    studioFilesUnsupported:
+      "Plików .io programu Studio nie można otworzyć. Najpierw wyeksportuj model jako LDraw (.ldr).",
+    modified: "niezapisany",
+  },
+
+  startup: {
+    failed: "Nie udało się uruchomić Studio.",
+  },
+
+  colors: {
+    title: "Kolory",
+    searchPlaceholder: "Szukaj kolorów",
+    noMatches: "Brak pasujących kolorów.",
+    groups: {
+      solid: "Pełne",
+      transparent: "Przezroczyste",
+      metallic: "Metaliczne",
+      rubber: "Gumowe",
+      special: "Specjalne",
+    },
+  },
+
+  model: {
+    title: "Model",
+    empty: "Model jest pusty. Wybierz część w katalogu i kliknij w widoku 3D, aby ją umieścić.",
+    partsOne: "szt.",
+    partsMany: "szt.",
+    hide: "Ukryj",
+    show: "Pokaż",
+    showAll: "Pokaż wszystko",
+    hidden: "ukryto",
+    newGroup: "Grupa 1",
+    groupName: "Nazwa grupy",
+  },
+
+  menu: {
+    label: "Menu",
+    rename: "Zmień nazwę",
+    group: "Grupuj",
+    ungroup: "Rozgrupuj",
+    duplicate: "Duplikuj",
+    hide: "Ukryj",
+    delete: "Usuń",
+    selectAll: "Zaznacz wszystko",
+    showAll: "Pokaż wszystko",
+  },
+
+  dialog: {
+    close: "Zamknij",
+  },
+
+  about: {
+    title: "O programie",
+    version: "Wersja",
+    description:
+      "Edytor modeli z klocków działający w przeglądarce, oparty na otwartej bibliotece części LDraw. Bez instalacji, bez konta, bez serwera: otwórz stronę i buduj.",
+    privacy: "Modele są otwierane z tego komputera i na nim zapisywane. Nic z nich nie jest nigdzie wysyłane.",
+    links: {
+      source: "Kod źródłowy",
+      issues: "Zgłoś problem",
+      ldraw: "LDraw.org",
+    },
+    license:
+      "Kod jest udostępniany na licencji MIT. Kształty, nazwy i kolory części pochodzą z biblioteki części LDraw, dzieła społeczności LDraw, na licencji CC BY 4.0. LDraw™ jest znakiem towarowym należącym do Jessiman Estate i przez niego licencjonowanym.",
+    independent:
+      "To niezależny projekt społecznościowy. Nie jest powiązany z żadnym producentem zabawek ani przez żadnego sponsorowany lub wspierany.",
+    builtWith: "Zbudowano przy użyciu three.js, Solid i Vite.",
+  },
+
+  help: {
+    title: "Klawiatura i mysz",
+    layoutNote:
+      "Skróty zależą od położenia klawisza na klawiaturze, a nie od litery, którą wpisuje, więc działają tak samo w każdym języku klawiatury.",
+    sections: {
+      file: "Plik",
+      edit: "Edycja",
+      move: "Przesuwanie i obracanie",
+      help: "Pomoc",
+      mouse: "Mysz, w widoku 3D",
+      tree: "Mysz, na liście modelu",
+      panels: "Mysz, na panelach",
+    },
+    keys: {
+      open: "Otwórz model",
+      save: "Zapisz",
+      saveAs: "Zapisz jako",
+      undo: "Cofnij",
+      redo: "Ponów",
+      duplicate: "Duplikuj zaznaczenie",
+      group: "Grupuj zaznaczenie",
+      ungroup: "Rozgrupuj",
+      selectAll: "Zaznacz wszystko",
+      delete: "Usuń zaznaczenie",
+      cancel: "Zakończ umieszczanie, anuluj przeciąganie lub wyczyść zaznaczenie",
+      turn: "Obróć zaznaczenie albo umieszczaną część",
+      tip: "Przechyl do tyłu albo do siebie",
+      move: "Przesuń zaznaczenie o jeden krok przyciągania. Bez zaznaczenia: przesuń podłogę",
+      lift: "Przesuń zaznaczenie w górę lub w dół o wysokość płytki",
+      help: "Pokaż tę stronę albo ją zamknij",
+    },
+    mouse: {
+      click: "Kliknięcie",
+      drag: "Przeciąganie",
+      dragPart: "Przeciąganie części",
+      dragEmpty: "Przeciąganie po pustym miejscu",
+      rightClick: "Kliknięcie prawym przyciskiem",
+      rightDrag: "Przeciąganie prawym przyciskiem",
+      middleDrag: "Przeciąganie środkowym przyciskiem",
+      wheel: "Kółko",
+      clickGroup: "Kliknięcie grupy",
+      doubleClickGroup: "Dwukrotne kliknięcie grupy",
+      select: "Zaznacz część albo grupę, w której się znajduje",
+      selectMore: "Dodaj do zaznaczenia albo usuń z niego",
+      move: "Przesuń zaznaczone części",
+      marquee: "Zaznacz prostokątem",
+      menu: "Otwórz menu",
+      orbit: "Obróć kamerę",
+      pan: "Przesuń kamerę",
+      zoom: "Przybliż w stronę kursora",
+      treeToggle: "Zamknij grupę albo ją otwórz",
+      treeRename: "Zmień nazwę grupy",
+      dragTab: "Przeciąganie karty",
+      dragBorder: "Przeciąganie krawędzi",
+      panelMove: "Przenieś panel: do innych kart albo nad lub pod panel",
+      panelResize: "Powiększ lub zmniejsz panele po obu stronach",
+    },
+  },
+
+  properties: {
+    title: "Właściwości",
+    name: "Nazwa",
+    parts: "Części",
+    hidden: "Ukryte",
+    nothingSelected: "Zaznacz część, aby zobaczyć jej właściwości.",
+    part: "Część",
+    color: "Kolor",
+    mixed: "Różne",
+    position: "Położenie",
+    rotation: "Obrót",
+    positionUnit: "LDU",
+    rotationUnit: "stopnie",
+    notARotation: "Ta część jest odbita lub przeskalowana, więc jej obrotu nie da się pokazać jako kątów.",
+    selectedMany: "szt. zaznaczono",
+  },
+
+  status: {
+    parts: "Części",
+    selected: "Zaznaczone",
+    renderer: "Renderer",
+    placing: "Kliknij, aby umieścić",
+    placingStop: "Esc kończy",
+  },
+};

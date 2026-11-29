@@ -71,8 +71,24 @@ A few rules follow from this, and most review comments come back to them:
 - **Comments say why.** What the code does should be readable from the code.
   What a reader cannot see is the reason: the constraint, the trap that was
   avoided, the case that looks wrong and is not.
-- **Text shown to the user goes in `src/ui/strings.ts`**, not in components,
-  so that the interface can be translated later.
+- **Text shown to the user goes in `src/ui/strings/`**, not in components.
+  `en.ts` is the table the others are translations of; a new piece of text is
+  added to it and to every other table (the type checker and a test both
+  refuse a table that is missing one). A translation you cannot write
+  yourself may go in as the English text, said so in the pull request.
+- **Read text where it is shown.** The table is a store, so `{t.title}` in
+  JSX changes when the language does. A text copied into a constant first
+  (`const label = t.title`, or a list of labels built when the file loads)
+  stays in the language it was copied in.
+- **Layout follows the direction of writing.** Use the logical CSS
+  properties (`padding-inline-start`, `margin-inline-end`, `text-align:
+  start`), never `left` and `right`, so that Hebrew and Arabic come out
+  mirrored without further work. Text from the parts library (part names,
+  colour names) is marked `dir="ltr"`, a name the user typed `dir="auto"`,
+  and the keys of a shortcut `dir="ltr"`.
+- **A new language** is a table in `src/ui/strings/` and a line in
+  `LANGUAGES` in `src/ui/language.ts`. Tables are fetched when their language
+  is chosen, so nothing but that line may import one.
 - **Shortcuts are matched by `event.code`**, the position of the key, not by
   the character it types. The editor is used on keyboards set to other
   languages.

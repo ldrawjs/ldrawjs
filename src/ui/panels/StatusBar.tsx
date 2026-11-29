@@ -3,9 +3,10 @@ import { Show, useContext, type Component } from "solid-js";
 import { EditorContext } from "../editor";
 import { strings } from "../strings";
 
+const t = strings.status;
+
 export const StatusBar: Component = () => {
   const editor = useContext(EditorContext);
-  const t = strings.status;
 
   return (
     <footer class="status-bar" role="status">

@@ -9,6 +9,7 @@ import { HelpPage } from "./components/HelpPage";
 import { createEditor, EditorContext } from "./editor";
 import { createFileActions, FilesContext } from "./files";
 import { handleKey } from "./keyboard";
+import { createLanguage, LanguageContext, type LanguageId } from "./language";
 import { MenuContext, type MenuActions, type MenuRequest } from "./menu";
 import { DockDragOverlay, DockView } from "./panels/Docks";
 import { StatusBar } from "./panels/StatusBar";
@@ -20,8 +21,9 @@ import { createWorkspace, WorkspaceContext } from "./workspace";
  * The application shell: lays out the panels around the 3D view.
  *
  * `library` is loaded once before the app starts and never changes.
+ * `language` is the one the interface has already been put into.
  */
-export const App: Component<{ library: Library }> = (props) => {
+export const App: Component<{ library: Library; language: LanguageId }> = (props) => {
   // One document for the lifetime of the app; opening a file replaces its
   // contents, not the object.
   const editor = createEditor(new EditorDocument(), props.library);
@@ -33,6 +35,7 @@ export const App: Component<{ library: Library }> = (props) => {
   const workspace = createWorkspace();
   // Light, dark or as the system has it; remembered by this browser too.
   const colorMode = createColorMode();
+  const language = createLanguage(props.language);
 
   // One menu at a time, wherever it was asked for.
   const [menu, setMenu] = createSignal<MenuRequest | null>(null);
@@ -73,38 +76,40 @@ export const App: Component<{ library: Library }> = (props) => {
         <FilesContext value={files}>
           <WorkspaceContext value={workspace}>
             <ColorModeContext value={colorMode}>
-              <div
-                class="app"
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={onDrop}
-                // This is an application, not a page: the browser's menu (Back, Reload, View Source)
-                // has no place in it. Fields keep theirs, for copy and paste.
-                onContextMenu={(event) => {
-                  if (!(event.target instanceof Element) || !event.target.closest("input, textarea")) {
-                    event.preventDefault();
-                  }
-                }}
-              >
-                <TopBar />
-                <div class="workspace">
-                  <DockView side="left" />
-                  <div class="area-viewport">
-                    <ViewportPanel />
+              <LanguageContext value={language}>
+                <div
+                  class="app"
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={onDrop}
+                  // This is an application, not a page: the browser's menu (Back, Reload, View Source)
+                  // has no place in it. Fields keep theirs, for copy and paste.
+                  onContextMenu={(event) => {
+                    if (!(event.target instanceof Element) || !event.target.closest("input, textarea")) {
+                      event.preventDefault();
+                    }
+                  }}
+                >
+                  <TopBar />
+                  <div class="workspace">
+                    <DockView side="left" />
+                    <div class="area-viewport">
+                      <ViewportPanel />
+                    </div>
+                    <DockView side="right" />
+                    <DockDragOverlay />
                   </div>
-                  <DockView side="right" />
-                  <DockDragOverlay />
+                  <div class="area-status">
+                    <StatusBar />
+                  </div>
                 </div>
-                <div class="area-status">
-                  <StatusBar />
-                </div>
-              </div>
-              <Show when={menu()}>{(request) => <ContextMenu request={request()} onClose={menus.close} />}</Show>
-              <Show when={editor.helpOpen()}>
-                <HelpPage onClose={() => editor.showHelp(false)} />
-              </Show>
-              <Show when={editor.aboutOpen()}>
-                <AboutPage onClose={() => editor.showAbout(false)} />
-              </Show>
+                <Show when={menu()}>{(request) => <ContextMenu request={request()} onClose={menus.close} />}</Show>
+                <Show when={editor.helpOpen()}>
+                  <HelpPage onClose={() => editor.showHelp(false)} />
+                </Show>
+                <Show when={editor.aboutOpen()}>
+                  <AboutPage onClose={() => editor.showAbout(false)} />
+                </Show>
+              </LanguageContext>
             </ColorModeContext>
           </WorkspaceContext>
         </FilesContext>

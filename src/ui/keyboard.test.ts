@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { helpSections, keyOf, keyText, SHORTCUTS, type Key } from "./keyboard";
+import { strings } from "./strings";
 
 const keys: Key[] = SHORTCUTS.flatMap((section) => section.shortcuts.flatMap((shortcut) => shortcut.keys));
 
@@ -19,7 +20,7 @@ describe("the table of shortcuts", () => {
     const shortcuts = SHORTCUTS.flatMap((section) => section.shortcuts);
     expect(new Set(shortcuts.map((shortcut) => shortcut.id)).size).toBe(shortcuts.length);
     for (const shortcut of shortcuts) {
-      expect(shortcut.label).not.toBe("");
+      expect(strings.help.keys[shortcut.id]).not.toBe("");
       expect(shortcut.keys.length).toBeGreaterThan(0);
     }
   });

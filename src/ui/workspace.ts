@@ -18,13 +18,8 @@ import {
 } from "./docks";
 import { strings } from "./strings";
 
-/** What each panel is called, on its tab and in the Window menu. */
-export const PANEL_TITLES: Readonly<Record<PanelId, string>> = {
-  parts: strings.parts.title,
-  colors: strings.colors.title,
-  model: strings.model.title,
-  properties: strings.properties.title,
-};
+/** What a panel is called, on its tab and in the Window menu, in the language of the interface. */
+export const panelTitle = (panel: PanelId): string => strings[panel].title;
 
 /** A tab on its way to somewhere else. */
 export interface TabDrag {

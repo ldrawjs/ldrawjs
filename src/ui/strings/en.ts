@@ -1,8 +1,8 @@
 /**
- * Every piece of text the interface shows. Kept in one place so the
- * interface can be translated later without hunting through components.
+ * Every piece of text the interface shows, in English. This is the table the
+ * others are translations of: its shape is what a translation must have.
  */
-export const strings = {
+export const en = {
   appName: "ldrawjs studio",
 
   topBar: {
@@ -35,6 +35,7 @@ export const strings = {
     },
     help: {
       shortcuts: "Keyboard and Mouse",
+      language: "Language",
       about: "About ldrawjs studio",
     },
   },
@@ -242,4 +243,7 @@ export const strings = {
     placing: "Click to place",
     placingStop: "Esc to stop",
   },
-} as const;
+};
+
+/** What a table of the interface's text holds, whatever the language. */
+export type Strings = typeof en;

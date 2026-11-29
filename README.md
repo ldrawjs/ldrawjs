@@ -31,6 +31,13 @@ the list of what it cannot do yet is further down, and it is not short.
   in the 3D view, or on their rows in the model list, brings up the same
   editing commands at the cursor. **Help → About** says which version is
   running.
+- **Languages.** English, Deutsch, Español, Français, Italiano, Nederlands,
+  Polski, Português (Brasil), Русский, עברית, العربية, 日本語, 한국어 and
+  简体中文. The app starts in the first of the browser's languages that it
+  has, or in English; **Help → Language** changes it, and the browser
+  remembers the choice. In Hebrew and Arabic the interface runs from right to
+  left. The names of parts and colours come from the LDraw library and stay
+  in English.
 - **Light and dark.** The app follows the system's colour scheme. The
   **View → Color Mode** sets it to light or dark instead, and the browser
   remembers the choice.

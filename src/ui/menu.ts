@@ -5,8 +5,9 @@ import { PANELS } from "./docks";
 import { SNAP_STEPS, type Editor } from "./editor";
 import type { FileActions } from "./files";
 import { keyOf } from "./keyboard";
+import { LANGUAGE_IDS, LANGUAGES, type LanguageControl } from "./language";
 import { strings } from "./strings";
-import { PANEL_TITLES, type Workspace } from "./workspace";
+import { panelTitle, type Workspace } from "./workspace";
 
 /** A line of a menu that does something when it is chosen. */
 export interface MenuCommand {
@@ -167,11 +168,33 @@ export function viewMenu(colorMode: ColorModeControl): MenuItem[] {
   return [colorModeMenu(colorMode)];
 }
 
+/** The languages the interface has, each under its own name for itself, the one in force ticked. */
+function languageMenu(editor: Editor, language: LanguageControl): Submenu {
+  return {
+    label: strings.topBar.help.language,
+    enabled: true,
+    items: LANGUAGE_IDS.map((id) => ({
+      label: LANGUAGES[id].name,
+      enabled: true,
+      checked: language.current() === id,
+      radio: true,
+      // The language's text has to be fetched first. If it cannot be, the interface stays as it is and says so.
+      run: () =>
+        void language.set(id).catch((error: unknown) => {
+          console.error(error);
+          editor.setMessage(`${strings.files.failed}: ${LANGUAGES[id].name}`);
+        }),
+    })),
+  };
+}
+
 /** The Help menu. */
-export function helpMenu(editor: Editor): MenuItem[] {
+export function helpMenu(editor: Editor, language: LanguageControl): MenuItem[] {
   const t = strings.topBar.help;
   return [
     { label: t.shortcuts, shortcut: keyOf("help"), enabled: true, run: () => editor.showHelp(true) },
+    "separator",
+    languageMenu(editor, language),
     "separator",
     { label: t.about, enabled: true, run: () => editor.showAbout(true) },
   ];
@@ -181,7 +204,7 @@ export function helpMenu(editor: Editor): MenuItem[] {
 export function windowMenu(workspace: Workspace): MenuItem[] {
   return [
     ...PANELS.map((panel) => ({
-      label: PANEL_TITLES[panel],
+      label: panelTitle(panel),
       enabled: true,
       checked: workspace.isOpen(panel),
       run: () => workspace.toggle(panel),

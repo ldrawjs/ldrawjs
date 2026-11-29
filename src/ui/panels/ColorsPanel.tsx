@@ -30,7 +30,7 @@ export const ColorsPanel: Component = () => {
       <div class="palette-controls">
         <div class="palette-current">
           <span class="swatch" style={{ "--swatch": swatchFill(current()) }} />
-          <span class="palette-current-name">{current().name}</span>
+          <span class="palette-current-name" dir="ltr">{current().name}</span>
           <span class="palette-current-code">{current().code}</span>
         </div>
         <input

@@ -25,11 +25,11 @@ import { strings } from "../strings";
 const t = strings.parts;
 
 /** The three kinds of part the catalog leaves out unless asked. */
-const KINDS: readonly { key: keyof Visibility; label: string }[] = [
-  { key: "patterns", label: t.showPatterns },
-  { key: "stickers", label: t.showStickers },
-  { key: "secondary", label: t.showSecondary },
-];
+const KINDS = [
+  { key: "patterns", label: "showPatterns" },
+  { key: "stickers", label: "showStickers" },
+  { key: "secondary", label: "showSecondary" },
+] as const satisfies readonly { key: keyof Visibility; label: keyof typeof t }[];
 
 /** Search box, filters and the grid of matching parts. */
 const CatalogBrowser: Component<{ catalog: Catalog }> = (props) => {
@@ -86,7 +86,7 @@ const CatalogBrowser: Component<{ catalog: Catalog }> = (props) => {
                     setShow((previous) => ({ ...previous, [kind.key]: checked }));
                   }}
                 />
-                {kind.label}
+                {t[kind.label]}
               </label>
             )}
           </For>
@@ -107,7 +107,7 @@ const CatalogBrowser: Component<{ catalog: Catalog }> = (props) => {
 
       <Show when={editor.pickedPart()}>
         {(part) => (
-          <div class="catalog-picked">
+          <div class="catalog-picked" dir="ltr">
             <strong>{part().id}</strong> {part().description}
           </div>
         )}

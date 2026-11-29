@@ -15,6 +15,7 @@ import {
 } from "../core";
 import { createEditor, type Editor } from "./editor";
 import { handleKey } from "./keyboard";
+import type { LanguageControl } from "./language";
 import { editMenu, fileMenu, helpMenu, isCommand, isSubmenu, selectionMenu, type MenuItem } from "./menu";
 
 /** A catalog with two parts, one of which used to go by another id. */
@@ -63,6 +64,9 @@ function setup(document = new EditorDocument()) {
   flush();
   return { editor, document, dispose };
 }
+
+/** An interface that is in English and stays in it. */
+const ENGLISH: LanguageControl = { language: () => "en", current: () => "en", set: async () => {} };
 
 /** Stands in for the 3D view: every part is a 2 x 4, seen from a given side. */
 function lookFrom(editor: Editor, view: PointXZ, slides: [right: number, away: number][] = []) {
@@ -787,7 +791,7 @@ describe("the menus of the top bar", () => {
 
   it("Help opens the page of shortcuts", () => {
     const { editor, dispose } = setup();
-    entries(helpMenu(editor))[0]!.run();
+    entries(helpMenu(editor, ENGLISH))[0]!.run();
     flush();
     expect(editor.helpOpen()).toBe(true);
     dispose();
@@ -796,7 +800,7 @@ describe("the menus of the top bar", () => {
   it("Help opens the about page, and leaves the page of shortcuts down", () => {
     const { editor, dispose } = setup();
     expect(editor.aboutOpen()).toBe(false);
-    entry(helpMenu(editor), "About ldrawjs studio").run();
+    entry(helpMenu(editor, ENGLISH), "About ldrawjs studio").run();
     flush();
     expect(editor.aboutOpen()).toBe(true);
     expect(editor.helpOpen()).toBe(false);

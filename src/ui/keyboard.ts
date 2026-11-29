@@ -1,6 +1,6 @@
 import type { Editor, Nudge } from "./editor";
 import type { FileActions } from "./files";
-import { strings } from "./strings";
+import { strings, type Strings } from "./strings";
 
 /**
  * The editor's keyboard shortcuts, in one table.
@@ -31,15 +31,19 @@ export interface Key {
   readonly run: (context: KeyContext) => void | false;
 }
 
-/** The keys that do one thing, or a thing and its opposite, and what the help page says of them. */
+/**
+ * The keys that do one thing, or a thing and its opposite. Its id is also
+ * the name of what the help page says of it, in the table of the
+ * interface's text: a shortcut cannot be added without saying something.
+ */
 export interface Shortcut {
-  readonly id: string;
-  readonly label: string;
+  readonly id: keyof Strings["help"]["keys"];
   readonly keys: readonly Key[];
 }
 
+/** Shortcuts the help page lists under one heading, which the text table has under the section's id. */
 export interface ShortcutSection {
-  readonly title: string;
+  readonly id: keyof Strings["help"]["sections"];
   readonly shortcuts: readonly Shortcut[];
 }
 
@@ -58,36 +62,31 @@ const t = strings.help;
 
 const table = [
   {
-    title: t.sections.file,
+    id: "file",
     shortcuts: [
       {
         id: "open",
-        label: t.keys.open,
         keys: [{ code: "KeyO", command: true, run: ({ files }) => (files ? void files.open() : false) }],
       },
       {
         id: "save",
-        label: t.keys.save,
         keys: [{ code: "KeyS", command: true, shift: false, run: ({ files }) => (files ? void files.save() : false) }],
       },
       {
         id: "saveAs",
-        label: t.keys.saveAs,
         keys: [{ code: "KeyS", command: true, shift: true, run: ({ files }) => (files ? void files.saveAs() : false) }],
       },
     ],
   },
   {
-    title: t.sections.edit,
+    id: "edit",
     shortcuts: [
       {
         id: "undo",
-        label: t.keys.undo,
         keys: [{ code: "KeyZ", command: true, shift: false, run: ({ editor }) => editor.undo() }],
       },
       {
         id: "redo",
-        label: t.keys.redo,
         keys: [
           { code: "KeyZ", command: true, shift: true, run: ({ editor }) => editor.redo() },
           { code: "KeyY", command: true, run: ({ editor }) => editor.redo() },
@@ -95,44 +94,37 @@ const table = [
       },
       {
         id: "duplicate",
-        label: t.keys.duplicate,
         keys: [{ code: "KeyD", command: true, run: ({ editor }) => editor.duplicate() }],
       },
       {
         id: "group",
-        label: t.keys.group,
         keys: [{ code: "KeyG", command: true, shift: false, run: ({ editor }) => editor.group() }],
       },
       {
         id: "ungroup",
-        label: t.keys.ungroup,
         keys: [{ code: "KeyG", command: true, shift: true, run: ({ editor }) => editor.ungroup() }],
       },
       {
         id: "selectAll",
-        label: t.keys.selectAll,
         keys: [{ code: "KeyA", command: true, run: ({ editor }) => editor.selectAll() }],
       },
       {
         id: "delete",
-        label: t.keys.delete,
         // The key people reach for comes first: a Mac's keyboard has ⌫ where others have Delete.
         keys: onMac ? [backspace, del] : [del, backspace],
       },
       {
         id: "cancel",
-        label: t.keys.cancel,
         keys: [{ code: "Escape", run: ({ editor }) => editor.cancel() }],
       },
     ],
   },
   {
     // The arrows turn; the letters around W move. As in other brick editors.
-    title: t.sections.move,
+    id: "move",
     shortcuts: [
       {
         id: "turn",
-        label: t.keys.turn,
         keys: [
           { code: "ArrowLeft", run: ({ editor }) => editor.turn(1) },
           { code: "ArrowRight", run: ({ editor }) => editor.turn(-1) },
@@ -140,7 +132,6 @@ const table = [
       },
       {
         id: "tip",
-        label: t.keys.tip,
         keys: [
           { code: "ArrowUp", run: ({ editor }) => editor.tip(1) },
           { code: "ArrowDown", run: ({ editor }) => editor.tip(-1) },
@@ -148,7 +139,6 @@ const table = [
       },
       {
         id: "move",
-        label: t.keys.move,
         keys: [
           { code: "KeyW", run: move("forward") },
           { code: "KeyA", run: move("left") },
@@ -158,7 +148,6 @@ const table = [
       },
       {
         id: "lift",
-        label: t.keys.lift,
         keys: [
           { code: "PageUp", run: ({ editor }) => editor.nudge("up") },
           { code: "PageDown", run: ({ editor }) => editor.nudge("down") },
@@ -167,11 +156,10 @@ const table = [
     ],
   },
   {
-    title: t.sections.help,
+    id: "help",
     shortcuts: [
       {
         id: "help",
-        label: t.keys.help,
         keys: [{ code: "F1", run: ({ editor }) => editor.showHelp(true) }],
       },
     ],
@@ -246,16 +234,19 @@ export interface HelpSection {
   readonly rows: readonly HelpRow[];
 }
 
-/** Everything the help page lists: the shortcuts above, then what the mouse does. */
+/**
+ * Everything the help page lists: the shortcuts above, then what the mouse
+ * does. In the language of the interface at the time it is asked for.
+ */
 export function helpSections(mac = onMac): HelpSection[] {
   const shift = mac ? "⇧ " : "Shift + ";
   const alt = mac ? "⌥ " : "Alt + ";
   const m = t.mouse;
   return [
     ...SHORTCUTS.map((section) => ({
-      title: section.title,
+      title: t.sections[section.id],
       rows: section.shortcuts.map((shortcut) => ({
-        label: shortcut.label,
+        label: t.keys[shortcut.id],
         keys: shortcut.keys.map((key) => keyText(key, mac)),
       })),
     })),

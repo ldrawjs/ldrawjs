@@ -4,6 +4,8 @@ import { helpSections } from "../keyboard";
 import { Dialog } from "./Dialog";
 import { strings } from "../strings";
 
+const t = strings.help;
+
 /**
  * The help page: every keyboard shortcut, and what the mouse does. It is
  * drawn from the same table the keyboard obeys.
@@ -11,13 +13,10 @@ import { strings } from "../strings";
  * F1 put it up, and F1 again closes it.
  */
 export const HelpPage: Component<{ onClose: () => void }> = (props) => {
-  const t = strings.help;
-  const sections = helpSections();
-
   return (
     <Dialog class="help" title={t.title} closeKey="F1" onClose={() => props.onClose()}>
       <div class="help-sections">
-        <For each={sections}>
+        <For each={helpSections()}>
           {(section) => (
             <section>
               <h2>{section.title}</h2>
@@ -27,7 +26,8 @@ export const HelpPage: Component<{ onClose: () => void }> = (props) => {
                     <div class="help-row">
                       <dt>{row.label}</dt>
                       <dd>
-                        <For each={row.keys}>{(key) => <kbd>{key}</kbd>}</For>
+                        {/* "⌘Z" reads from the left in every language; "drag" reads the way the language does. */}
+                        <For each={row.keys}>{(key) => <kbd dir="auto">{key}</kbd>}</For>
                       </dd>
                     </div>
                   )}

@@ -3,9 +3,12 @@ import { For, useContext, type Component } from "solid-js";
 import { ColorModeContext } from "../color-mode";
 import { EditorContext } from "../editor";
 import { FilesContext } from "../files";
+import { LanguageContext } from "../language";
 import { editMenu, fileMenu, helpMenu, MenuContext, viewMenu, windowMenu, type MenuItem } from "../menu";
 import { strings } from "../strings";
 import { WorkspaceContext } from "../workspace";
+
+const t = strings.topBar;
 
 /** The menus of the bar, in the order they are written across it. */
 const MENUS = ["file", "edit", "view", "window", "help"] as const;
@@ -24,7 +27,7 @@ export const TopBar: Component = () => {
   const menu = useContext(MenuContext);
   const workspace = useContext(WorkspaceContext);
   const colorMode = useContext(ColorModeContext);
-  const t = strings.topBar;
+  const language = useContext(LanguageContext);
   let bar: HTMLElement | undefined;
 
   const itemsOf = (id: MenuId): MenuItem[] => {
@@ -32,7 +35,7 @@ export const TopBar: Component = () => {
     if (id === "edit") return editMenu(editor);
     if (id === "view") return viewMenu(colorMode);
     if (id === "window") return windowMenu(workspace);
-    return helpMenu(editor);
+    return helpMenu(editor, language);
   };
 
   const open = (id: MenuId) => {
@@ -40,7 +43,8 @@ export const TopBar: Component = () => {
     if (!bar || !title) return;
     const rect = title.getBoundingClientRect();
     menu.open({
-      x: rect.left,
+      // A menu hangs from the end of its title where reading starts: the right, in a language written that way.
+      x: getComputedStyle(bar).direction === "rtl" ? rect.right : rect.left,
       y: rect.bottom + 3,
       items: itemsOf(id),
       owner: id,

@@ -18,7 +18,9 @@ const ColorLine: Component<{ code: number }> = (props) => {
   return (
     <span class="property-color">
       <span class="swatch" style={{ "--swatch": swatchFill(color()) }} />
-      {color().name} ({color().code})
+      <span dir="ltr">
+        {color().name} ({color().code})
+      </span>
     </span>
   );
 };
@@ -38,7 +40,7 @@ const PartProperties: Component<{ part: PartInstance }> = (props) => {
 
   return (
     <>
-      <h3 class="property-heading">
+      <h3 class="property-heading" dir="ltr">
         {props.part.part}
         <span>{editor.describePart(props.part.part)}</span>
       </h3>
@@ -140,7 +142,7 @@ export const PropertiesPanel: Component = () => {
         <Match when={chosen().length === 0}>
           <dl class="property-list">
             <dt>{t.name}</dt>
-            <dd>{editor.modelName()}</dd>
+            <dd dir="auto">{editor.modelName()}</dd>
             <dt>{t.parts}</dt>
             <dd>{editor.partCount()}</dd>
             <Show when={editor.hidden().size > 0}>

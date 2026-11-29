@@ -24,6 +24,9 @@ interface OpenSubmenu {
   readonly byKeyboard: boolean;
 }
 
+/** Whether the interface is in a language written from right to left; menus then open the other way. */
+const rightToLeft = (element: Element) => getComputedStyle(element).direction === "rtl";
+
 /** Whether any line of a menu can be ticked; the menu then keeps a column for the ticks. */
 const hasTicks = (items: readonly MenuItem[]) => items.some((item) => isCommand(item) && item.checked !== undefined);
 
@@ -71,8 +74,16 @@ const Lines: Component<{
         >
           <span class="menu-tick">{item.checked ? "✓" : ""}</span>
           <span class="menu-label">{item.label}</span>
-          <Show when={item.shortcut} fallback={<span class="menu-detail">{item.detail ?? ""}</span>}>
-            <kbd>{item.shortcut}</kbd>
+          {/* Keys are written from the left in every language ("⌘Z"); a detail runs the way its own letters do. */}
+          <Show
+            when={item.shortcut}
+            fallback={
+              <span class="menu-detail" dir="auto">
+                {item.detail ?? ""}
+              </span>
+            }
+          >
+            <kbd dir="ltr">{item.shortcut}</kbd>
           </Show>
         </button>
       );
@@ -126,7 +137,9 @@ export const ContextMenu: Component<{ request: MenuRequest; onClose: () => void 
       // Another menu in this one's place: a submenu of the one before has nothing to hang from.
       closeSubmenu();
       if (!menu) return;
-      const left = Math.min(request.x, window.innerWidth - menu.offsetWidth - MARGIN);
+      // A menu runs on from the point it was asked for at, the way writing does.
+      const from = rightToLeft(menu) ? request.x - menu.offsetWidth : request.x;
+      const left = Math.min(from, window.innerWidth - menu.offsetWidth - MARGIN);
       const top = Math.min(request.y, window.innerHeight - menu.offsetHeight - MARGIN);
       menu.style.left = `${Math.max(MARGIN, left)}px`;
       menu.style.top = `${Math.max(MARGIN, top)}px`;
@@ -135,14 +148,18 @@ export const ContextMenu: Component<{ request: MenuRequest; onClose: () => void 
     },
   );
 
-  // A submenu goes beside its line, its first line level with it; on the other side where there is no room.
+  // A submenu goes beside its line, on the side writing runs towards, its first line level with it;
+  // on the other side where there is no room.
   createEffect(
     () => open(),
     (now) => {
       if (!now || !nested) return;
       const line = now.line.getBoundingClientRect();
-      const fits = line.right + INSET + nested.offsetWidth <= window.innerWidth - MARGIN;
-      const left = fits ? line.right + INSET : line.left - INSET - nested.offsetWidth;
+      const toRight = line.right + INSET;
+      const toLeft = line.left - INSET - nested.offsetWidth;
+      const fitsRight = toRight + nested.offsetWidth <= window.innerWidth - MARGIN;
+      const fitsLeft = toLeft >= MARGIN;
+      const left = rightToLeft(nested) ? (fitsLeft || !fitsRight ? toLeft : toRight) : fitsRight || !fitsLeft ? toRight : toLeft;
       const top = Math.min(line.top - INSET, window.innerHeight - nested.offsetHeight - MARGIN);
       nested.style.left = `${Math.max(MARGIN, left)}px`;
       nested.style.top = `${Math.max(MARGIN, top)}px`;
@@ -181,13 +198,17 @@ export const ContextMenu: Component<{ request: MenuRequest; onClose: () => void 
       event.stopPropagation();
       const at = document.activeElement;
       const inSubmenu = open() !== null && nested !== undefined && nested.contains(at);
+      // The arrow that points the way writing runs goes onward; the other one goes back.
+      const rtl = menu !== undefined && rightToLeft(menu);
+      const onward = rtl ? "ArrowLeft" : "ArrowRight";
+      const back = rtl ? "ArrowRight" : "ArrowLeft";
       if (event.key === "ArrowDown") step(inSubmenu ? nested : menu, 1);
       else if (event.key === "ArrowUp") step(inSubmenu ? nested : menu, -1);
-      else if (event.key === "ArrowRight") {
+      else if (event.key === onward) {
         // On a line with a submenu the arrow goes into it; anywhere else, on to the next menu of the bar.
         if (!inSubmenu && at instanceof HTMLButtonElement && at.getAttribute("aria-haspopup") === "menu") at.click();
         else props.request.step?.(1);
-      } else if (event.key === "ArrowLeft") {
+      } else if (event.key === back) {
         if (inSubmenu) leaveSubmenu();
         else props.request.step?.(-1);
       } else if (event.key === "Escape") {

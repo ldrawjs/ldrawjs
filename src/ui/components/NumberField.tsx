@@ -27,6 +27,8 @@ export const NumberField: Component<{
       <span>{props.label}</span>
       <input
         type="number"
+        // A number reads from the left in every language; otherwise its minus sign ends up behind it.
+        dir="ltr"
         step={props.step}
         aria-label={props.description}
         value={draft()}

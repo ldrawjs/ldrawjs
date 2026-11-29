@@ -4,15 +4,13 @@ import { ABOUT_LINKS, APP_VERSION } from "../about";
 import { Dialog } from "./Dialog";
 import { strings } from "../strings";
 
+const t = strings.about;
+
+/** The links, in the order they are shown. Each has an address, and a label in the table of text. */
+const LINKS = ["source", "issues", "ldraw"] as const;
+
 /** The about page: what the app is, which version this is, and whose work it stands on. */
 export const AboutPage: Component<{ onClose: () => void }> = (props) => {
-  const t = strings.about;
-  const links = [
-    { label: t.links.source, url: ABOUT_LINKS.source },
-    { label: t.links.issues, url: ABOUT_LINKS.issues },
-    { label: t.links.ldraw, url: ABOUT_LINKS.ldraw },
-  ];
-
   return (
     <Dialog class="about" title={t.title} onClose={() => props.onClose()}>
       <div class="about-body">
@@ -23,12 +21,12 @@ export const AboutPage: Component<{ onClose: () => void }> = (props) => {
         <p>{t.description}</p>
         <p>{t.privacy}</p>
         <ul class="about-links">
-          <For each={links}>
+          <For each={LINKS}>
             {(link) => (
               <li>
                 {/* The app has only the one page: a link must not take its place, and the model with it. */}
-                <a href={link.url} target="_blank" rel="noopener noreferrer">
-                  {link.label}
+                <a href={ABOUT_LINKS[link]} target="_blank" rel="noopener noreferrer">
+                  {t.links[link]}
                 </a>
               </li>
             )}

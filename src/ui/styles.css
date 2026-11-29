@@ -107,6 +107,16 @@ body {
   min-height: 0;
   padding: var(--gap);
   background: var(--bg);
+  /*
+   * The docks are where the user put them, at the left or the right of the
+   * window, and stay there in a language written from right to left: only
+   * what is inside them turns around.
+   */
+  direction: ltr;
+}
+
+:root[dir="rtl"] .workspace > * {
+  direction: rtl;
 }
 
 .area-viewport {
@@ -802,6 +812,11 @@ button.swatch.selected {
   transform: rotate(90deg);
 }
 
+/* Closed, it points the way writing runs. */
+:root[dir="rtl"] .disclosure:not(.open) {
+  transform: scaleX(-1);
+}
+
 .tree-group .tree-name {
   font-weight: 600;
 }
@@ -957,6 +972,11 @@ button.swatch.selected {
   gap: 6px;
 }
 
+/* The arrow of a submenu points to the side the submenu comes out on. */
+:root[dir="rtl"] .context-menu .menu-arrow {
+  transform: scaleX(-1);
+}
+
 .context-menu kbd,
 .context-menu .menu-detail,
 .context-menu .menu-arrow {
@@ -1063,6 +1083,8 @@ button.swatch.selected {
   flex-shrink: 0;
   gap: 4px;
   margin: 0;
+  /* Keys stay in the order they have on the keyboard: W A S D, whatever way the language is written. */
+  direction: ltr;
 }
 
 .help kbd {
@@ -1201,7 +1223,8 @@ button.swatch.selected {
   width: 100%;
   min-width: 0;
   height: 26px;
-  padding: 0 4px 0 0;
+  padding: 0;
+  padding-inline-end: 4px;
   border: 0;
   background: transparent;
   color: var(--text);
@@ -1296,4 +1319,28 @@ button.swatch.selected {
 
 .status-hint {
   color: var(--accent);
+}
+
+/* ---- Text that keeps its own direction ----------------------------------- */
+
+/*
+ * What the parts library calls things is English, and a name the user typed
+ * may be in any language. Such text runs the way its own letters do (so that
+ * it is its end that is cut off when it does not fit, not its beginning),
+ * but it still starts at the side the interface around it starts from.
+ */
+.tree-name,
+.catalog-picked,
+.property-heading,
+.property-list dd {
+  text-align: left;
+}
+
+:root[dir="rtl"] :is(.tree-name, .catalog-picked, .property-heading, .property-list dd, .number-field input) {
+  text-align: right;
+}
+
+/* Arabic letters join up; spacing them out, as small headings here do, pulls a word apart. */
+:root:lang(ar) * {
+  letter-spacing: normal;
 }

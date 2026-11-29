@@ -5,7 +5,9 @@ import { CloseIcon, ColorsIcon, DisclosureIcon, ModelIcon, PartsIcon, Properties
 import { dropTargetAt, trackPointer } from "../dock-drag";
 import type { DockArea, PanelId, Side } from "../docks";
 import { strings } from "../strings";
-import { PANEL_TITLES, WorkspaceContext } from "../workspace";
+import { panelTitle, WorkspaceContext } from "../workspace";
+
+const t = strings.docks;
 import { ColorsPanel } from "./ColorsPanel";
 import { ModelPanel } from "./ModelPanel";
 import { PartsPanel } from "./PartsPanel";
@@ -64,7 +66,6 @@ export const DockView: Component<{ side: Side }> = (props) => {
 /** One area: its row of tabs, and under it the panel of the tab that is picked. */
 const AreaView: Component<{ area: DockArea; side: Side }> = (props) => {
   const workspace = useContext(WorkspaceContext);
-  const t = strings.docks;
   const areas = () => workspace.layout()[props.side].areas;
 
   /** The nearest area above that is not folded: the one the border above this area is shared with. */
@@ -167,7 +168,7 @@ const AreaView: Component<{ area: DockArea; side: Side }> = (props) => {
                   role="tab"
                   class={["dock-tab", { active: props.area.active === panel }]}
                   aria-selected={props.area.active === panel ? "true" : "false"}
-                  title={PANEL_TITLES[panel]}
+                  title={panelTitle(panel)}
                   onPointerDown={(event) => pressTab(event, panel)}
                   onClick={() => {
                     if (!dragged) workspace.show(panel);
@@ -175,7 +176,7 @@ const AreaView: Component<{ area: DockArea; side: Side }> = (props) => {
                 >
                   <PanelIcon panel={panel} />
                   <Show when={props.area.active === panel}>
-                    <span>{PANEL_TITLES[panel]}</span>
+                    <span>{panelTitle(panel)}</span>
                   </Show>
                 </button>
             )}
@@ -229,7 +230,7 @@ export const DockDragOverlay: Component = () => {
         {(drag) => (
           <div class="drag-chip" style={{ left: `${drag().x + 12}px`, top: `${drag().y + 10}px` }}>
             <PanelIcon panel={drag().panel} />
-            <span>{PANEL_TITLES[drag().panel]}</span>
+            <span>{panelTitle(drag().panel)}</span>
           </div>
         )}
       </Show>

@@ -119,6 +119,7 @@ export const ModelPanel: Component = () => {
         class="tree-rename"
         type="text"
         aria-label={t.groupName}
+        dir="auto"
         spellcheck={false}
         ref={(element) => (input = element)}
         onClick={(event) => event.stopPropagation()}
@@ -165,7 +166,8 @@ export const ModelPanel: Component = () => {
         <Show
           when={editor.renaming() === id()}
           fallback={
-            <span class="tree-name" title={props.row.group.name}>
+            // A name the user typed, in whatever language: it runs the way its own letters do.
+            <span class="tree-name" dir="auto" title={props.row.group.name}>
               {props.row.group.name}
             </span>
           }
@@ -206,7 +208,8 @@ export const ModelPanel: Component = () => {
           style={{ "--swatch": swatchFill(editor.library.colors.resolve(part().color)) }}
           title={editor.library.colors.resolve(part().color).name}
         />
-        <span class="tree-name" title={`${part().part} ${editor.describePart(part().part)}`}>
+        {/* What the library calls a part is English, and reads from the left whatever the interface is in. */}
+        <span class="tree-name" dir="ltr" title={`${part().part} ${editor.describePart(part().part)}`}>
           <strong>{part().part}</strong> {editor.describePart(part().part)}
         </span>
         <Eye ids={[part().id]} hidden={isHidden()} />
