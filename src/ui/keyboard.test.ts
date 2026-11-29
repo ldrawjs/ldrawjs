@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { helpSections, keyOf, keyText, SHORTCUTS, type Key } from "./keyboard";
+import { helpSections, helpTabs, keyOf, keyText, SHORTCUTS, type Key } from "./keyboard";
 import { strings } from "./strings";
 
 const keys: Key[] = SHORTCUTS.flatMap((section) => section.shortcuts.flatMap((shortcut) => shortcut.keys));
@@ -55,9 +55,29 @@ describe("the help page", () => {
   it("shows the keys of a shortcut side by side, and then what the mouse does", () => {
     const sections = helpSections(false);
     const rows = sections.flatMap((section) => section.rows);
-    expect(rows.find((row) => row.keys.includes("W"))?.keys).toEqual(["W", "A", "S", "D"]);
+    // Left and right on one line; up and down on another, with the keys that have always done that.
+    expect(rows.find((row) => row.keys.includes("A"))?.keys).toEqual(["A", "D"]);
+    expect(rows.find((row) => row.keys.includes("W"))?.keys).toEqual(["W", "S", "Page Up", "Page Down"]);
     expect(rows.find((row) => row.keys.includes("Ctrl+Y"))?.keys).toEqual(["Ctrl+Shift+Z", "Ctrl+Y"]);
     expect(rows.find((row) => row.label === "Slide the camera")?.keys).toEqual(["Middle drag", "Shift + Right drag"]);
     expect(helpSections(true).flatMap((section) => section.rows.flatMap((row) => row.keys))).toContain("⌥ Drag");
+  });
+
+  it("is in three pages: the keyboard, the mouse, and the rest of the interface", () => {
+    const tabs = helpTabs(false);
+    expect(tabs.map((tab) => [tab.id, tab.title])).toEqual([
+      ["keyboard", "Keyboard"],
+      ["mouse", "Mouse"],
+      ["general", "General"],
+    ]);
+    const titles = (id: string) => tabs.find((tab) => tab.id === id)!.sections.map((section) => section.title);
+    expect(titles("keyboard")).toEqual(["File", "Edit", "Move and turn"]);
+    expect(titles("mouse")).toEqual(["Mouse, in the 3D view"]);
+    expect(titles("general")).toEqual(["Mouse, in the model list", "Mouse, on the panels", "Help"]);
+    // What is said about keys going by their position belongs with the keys.
+    expect(tabs.map((tab) => tab.note !== undefined)).toEqual([true, false, false]);
+    // Nothing is on two pages, and nothing was left off them.
+    expect(tabs.flatMap((tab) => tab.sections)).toEqual(helpSections(false));
+    expect(new Set(helpSections(false).map((section) => section.title)).size).toBe(helpSections(false).length);
   });
 });

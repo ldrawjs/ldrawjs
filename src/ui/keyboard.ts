@@ -49,11 +49,21 @@ export interface ShortcutSection {
 
 const onMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
-/** W, A, S and D move the selection, or with nothing selected the floor itself. */
+/**
+ * W, A, S and D move the selection in the plane of the screen: A and D to the
+ * left and right, along whichever axis of the floor runs most nearly across
+ * the screen, W and S up and down. To move a part towards the viewer or
+ * away, the view is turned until that way lies across the screen.
+ *
+ * With nothing selected the same keys slide the floor itself, the way each
+ * one points on the screen: W away, and S back.
+ */
 const move =
-  (direction: Exclude<Nudge, "up" | "down">) =>
-  ({ editor }: KeyContext) =>
-    editor.document.selection.size > 0 ? editor.nudge(direction) : editor.slideFloor(direction);
+  (direction: Nudge) =>
+  ({ editor }: KeyContext) => {
+    if (editor.document.selection.size > 0) return editor.nudge(direction);
+    editor.slideFloor(direction === "up" ? "forward" : direction === "down" ? "back" : direction);
+  };
 
 const backspace: Key = { code: "Backspace", run: ({ editor }) => editor.deleteSelection() };
 const del: Key = { code: "Delete", run: ({ editor }) => editor.deleteSelection() };
@@ -140,15 +150,15 @@ const table = [
       {
         id: "move",
         keys: [
-          { code: "KeyW", run: move("forward") },
           { code: "KeyA", run: move("left") },
-          { code: "KeyS", run: move("back") },
           { code: "KeyD", run: move("right") },
         ],
       },
       {
         id: "lift",
         keys: [
+          { code: "KeyW", run: move("up") },
+          { code: "KeyS", run: move("down") },
           { code: "PageUp", run: ({ editor }) => editor.nudge("up") },
           { code: "PageDown", run: ({ editor }) => editor.nudge("down") },
         ],
@@ -234,49 +244,88 @@ export interface HelpSection {
   readonly rows: readonly HelpRow[];
 }
 
+/** The pages the help is divided into, so that no one of them is too much to take in. */
+export type HelpTabId = keyof Strings["help"]["tabs"];
+
+export interface HelpTab {
+  readonly id: HelpTabId;
+  readonly title: string;
+  readonly sections: readonly HelpSection[];
+  /** Something to say beneath the sections, about all of them. */
+  readonly note?: string;
+}
+
 /**
- * Everything the help page lists: the shortcuts above, then what the mouse
- * does. In the language of the interface at the time it is asked for.
+ * Everything the help lists, a page at a time: what the keyboard does to the
+ * model, what the mouse does in the 3D view, and what there is to know about
+ * the rest of the interface. In the language of the interface at the time it
+ * is asked for.
  */
-export function helpSections(mac = onMac): HelpSection[] {
+export function helpTabs(mac = onMac): HelpTab[] {
   const shift = mac ? "⇧ " : "Shift + ";
   const alt = mac ? "⌥ " : "Alt + ";
   const m = t.mouse;
-  return [
-    ...SHORTCUTS.map((section) => ({
-      title: t.sections[section.id],
-      rows: section.shortcuts.map((shortcut) => ({
-        label: t.keys[shortcut.id],
-        keys: shortcut.keys.map((key) => keyText(key, mac)),
-      })),
+  const keys = (section: ShortcutSection): HelpSection => ({
+    title: t.sections[section.id],
+    rows: section.shortcuts.map((shortcut) => ({
+      label: t.keys[shortcut.id],
+      keys: shortcut.keys.map((key) => keyText(key, mac)),
     })),
+  });
+  // The key that puts the help up is about the interface, not about the model.
+  const aboutHelp = (section: ShortcutSection) => section.id === "help";
+  return [
     {
-      title: t.sections.mouse,
-      rows: [
-        { label: m.select, keys: [m.click] },
-        { label: m.selectMore, keys: [shift + m.click] },
-        { label: m.move, keys: [m.dragPart] },
-        { label: m.marquee, keys: [m.dragEmpty] },
-        { label: m.menu, keys: [m.rightClick] },
-        { label: m.orbit, keys: [m.rightDrag, alt + m.drag] },
-        { label: m.pan, keys: [m.middleDrag, shift + m.rightDrag] },
-        { label: m.zoom, keys: [m.wheel] },
+      id: "keyboard",
+      title: t.tabs.keyboard,
+      sections: SHORTCUTS.filter((section) => !aboutHelp(section)).map(keys),
+      note: t.layoutNote,
+    },
+    {
+      id: "mouse",
+      title: t.tabs.mouse,
+      sections: [
+        {
+          title: t.sections.mouse,
+          rows: [
+            { label: m.select, keys: [m.click] },
+            { label: m.selectMore, keys: [shift + m.click] },
+            { label: m.move, keys: [m.dragPart] },
+            { label: m.marquee, keys: [m.dragEmpty] },
+            { label: m.menu, keys: [m.rightClick] },
+            { label: m.orbit, keys: [m.rightDrag, alt + m.drag] },
+            { label: m.pan, keys: [m.middleDrag, shift + m.rightDrag] },
+            { label: m.zoom, keys: [m.wheel] },
+          ],
+        },
       ],
     },
     {
-      title: t.sections.tree,
-      rows: [
-        { label: m.treeToggle, keys: [m.clickGroup] },
-        { label: m.treeRename, keys: [m.doubleClickGroup] },
-        { label: m.menu, keys: [m.rightClick] },
-      ],
-    },
-    {
-      title: t.sections.panels,
-      rows: [
-        { label: m.panelMove, keys: [m.dragTab] },
-        { label: m.panelResize, keys: [m.dragBorder] },
+      id: "general",
+      title: t.tabs.general,
+      sections: [
+        {
+          title: t.sections.tree,
+          rows: [
+            { label: m.treeToggle, keys: [m.clickGroup] },
+            { label: m.treeRename, keys: [m.doubleClickGroup] },
+            { label: m.menu, keys: [m.rightClick] },
+          ],
+        },
+        {
+          title: t.sections.panels,
+          rows: [
+            { label: m.panelMove, keys: [m.dragTab] },
+            { label: m.panelResize, keys: [m.dragBorder] },
+          ],
+        },
+        ...SHORTCUTS.filter(aboutHelp).map(keys),
       ],
     },
   ];
+}
+
+/** Every section of the help, whichever page it is on. */
+export function helpSections(mac = onMac): HelpSection[] {
+  return helpTabs(mac).flatMap((tab) => tab.sections);
 }

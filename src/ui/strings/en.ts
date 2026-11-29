@@ -164,6 +164,12 @@ export const en = {
     title: "Keyboard and mouse",
     layoutNote:
       "Shortcuts go by where a key is on the keyboard, not by the letter it types, so they work the same in any keyboard language.",
+    /** The pages the help is divided into. */
+    tabs: {
+      keyboard: "Keyboard",
+      mouse: "Mouse",
+      general: "General",
+    },
     sections: {
       file: "File",
       edit: "Edit",
@@ -187,7 +193,8 @@ export const en = {
       cancel: "Stop placing, cancel a drag, or clear the selection",
       turn: "Turn the selection, or the part being placed",
       tip: "Tip it away, or towards you",
-      move: "Move the selection one snap step. With nothing selected, slide the floor",
+      move:
+        "Move the selection one snap step left or right, as seen on screen. With nothing selected, W A S D slide the floor",
       lift: "Move the selection up or down one plate",
       help: "Show this page, or close it",
     },

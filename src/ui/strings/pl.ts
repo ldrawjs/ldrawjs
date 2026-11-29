@@ -168,6 +168,11 @@ export const pl: Strings = {
     title: "Klawiatura i mysz",
     layoutNote:
       "Skróty zależą od położenia klawisza na klawiaturze, a nie od litery, którą wpisuje, więc działają tak samo w każdym języku klawiatury.",
+    tabs: {
+      keyboard: "Klawiatura",
+      mouse: "Mysz",
+      general: "Ogólne",
+    },
     sections: {
       file: "Plik",
       edit: "Edycja",
@@ -191,7 +196,8 @@ export const pl: Strings = {
       cancel: "Zakończ umieszczanie, anuluj przeciąganie lub wyczyść zaznaczenie",
       turn: "Obróć zaznaczenie albo umieszczaną część",
       tip: "Przechyl do tyłu albo do siebie",
-      move: "Przesuń zaznaczenie o jeden krok przyciągania. Bez zaznaczenia: przesuń podłogę",
+      move:
+        "Przesuń zaznaczenie o jeden krok przyciągania w lewo lub w prawo, tak jak widać na ekranie. Bez zaznaczenia W A S D przesuwają podłogę",
       lift: "Przesuń zaznaczenie w górę lub w dół o wysokość płytki",
       help: "Pokaż tę stronę albo ją zamknij",
     },

@@ -164,6 +164,11 @@ export const pt: Strings = {
     title: "Teclado e mouse",
     layoutNote:
       "Os atalhos dependem da posição da tecla no teclado, não da letra que ela digita, por isso funcionam da mesma forma em qualquer idioma de teclado.",
+    tabs: {
+      keyboard: "Teclado",
+      mouse: "Mouse",
+      general: "Geral",
+    },
     sections: {
       file: "Arquivo",
       edit: "Editar",
@@ -187,7 +192,8 @@ export const pt: Strings = {
       cancel: "Parar de colocar, cancelar um arrasto ou limpar a seleção",
       turn: "Girar a seleção, ou a peça que está sendo colocada",
       tip: "Incliná-la para trás, ou na sua direção",
-      move: "Mover a seleção um passo de encaixe. Sem nada selecionado, deslizar o chão",
+      move:
+        "Mover a seleção um passo de encaixe para a esquerda ou para a direita, como visto na tela. Sem nada selecionado, W A S D deslizam o chão",
       lift: "Subir ou descer a seleção a altura de uma placa",
       help: "Mostrar esta página, ou fechá-la",
     },

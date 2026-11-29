@@ -20,7 +20,7 @@ the list of what it cannot do yet is further down, and it is not short.
 - **Building.** Pick a part and click to place it. It lands on the grid, on
   top of whatever is under the cursor. **Edit → Snap** sets how fine that
   grid is, from a whole stud down to a single LDraw unit; placing, dragging
-  and the `W` `A` `S` `D` keys all go by it.
+  and the `A` `D` keys all go by it.
 - **Editing.** Drag parts around, select with a click or a dragged rectangle,
   turn, tip, duplicate, delete. Everything can be undone.
 - **Groups.** Group parts to keep them together: a click on one selects them
@@ -73,8 +73,9 @@ the list of what it cannot do yet is further down, and it is not short.
 |---|---|
 | `←` `→` | Turn a quarter turn, the selection or the part being placed. |
 | `↑` `↓` | Tip a quarter turn. |
-| `W` `A` `S` `D` | Move the selection one snap step, as seen on screen. With nothing selected, slide the floor. |
-| `PageUp` `PageDown` | Move up or down by the height of a plate. |
+| `A` `D` | Move the selection one snap step to the left or right, as seen on screen, along whichever axis of the floor runs most nearly across it. Turn the view to move along the other. |
+| `W` `S`, or `PageUp` `PageDown` | Move the selection up or down by the height of a plate. |
+| `W` `A` `S` `D`, nothing selected | Slide the floor. |
 | `Ctrl/Cmd + Z`, with `Shift` | Undo, redo. |
 | `Ctrl/Cmd + D` | Duplicate. |
 | `Ctrl/Cmd + G`, with `Shift` | Group, ungroup. |
@@ -86,7 +87,8 @@ the list of what it cannot do yet is further down, and it is not short.
 
 Shortcuts go by where a key is on the keyboard, not by the letter it types,
 so they work the same in any keyboard language. **Help → Keyboard and
-Mouse** shows all of this inside the app.
+Mouse** shows all of this inside the app, on three tabs: the keyboard, the
+mouse, and the rest of the interface.
 
 ## What it does not do yet
 

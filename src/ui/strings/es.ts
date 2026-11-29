@@ -161,6 +161,11 @@ export const es: Strings = {
     title: "Teclado y ratón",
     layoutNote:
       "Los atajos dependen de la posición de la tecla en el teclado, no de la letra que escribe, así que funcionan igual con cualquier idioma de teclado.",
+    tabs: {
+      keyboard: "Teclado",
+      mouse: "Ratón",
+      general: "General",
+    },
     sections: {
       file: "Archivo",
       edit: "Edición",
@@ -184,7 +189,8 @@ export const es: Strings = {
       cancel: "Dejar de colocar, cancelar un arrastre o borrar la selección",
       turn: "Girar la selección, o la pieza que se está colocando",
       tip: "Inclinarla hacia atrás, o hacia ti",
-      move: "Mover la selección un paso de ajuste. Sin nada seleccionado, deslizar el suelo",
+      move:
+        "Mover la selección un paso de ajuste a la izquierda o a la derecha, tal como se ve en pantalla. Sin nada seleccionado, W A S D deslizan el suelo",
       lift: "Subir o bajar la selección la altura de una placa",
       help: "Mostrar esta página, o cerrarla",
     },

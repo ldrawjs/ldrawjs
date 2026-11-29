@@ -161,6 +161,11 @@ export const nl: Strings = {
     title: "Toetsenbord en muis",
     layoutNote:
       "Sneltoetsen gaan uit van de plaats van een toets op het toetsenbord, niet van de letter die hij typt. Daardoor werken ze hetzelfde in elke toetsenbordtaal.",
+    tabs: {
+      keyboard: "Toetsenbord",
+      mouse: "Muis",
+      general: "Algemeen",
+    },
     sections: {
       file: "Bestand",
       edit: "Bewerken",
@@ -184,7 +189,8 @@ export const nl: Strings = {
       cancel: "Stoppen met plaatsen, slepen annuleren of de selectie wissen",
       turn: "De selectie draaien, of het onderdeel dat wordt geplaatst",
       tip: "Naar achteren kantelen, of naar je toe",
-      move: "De selectie één klikstap verplaatsen. Zonder selectie: de vloer verschuiven",
+      move:
+        "De selectie één klikstap naar links of rechts verplaatsen, zoals op het scherm gezien. Zonder selectie verschuiven W A S D de vloer",
       lift: "De selectie één plaathoogte omhoog of omlaag verplaatsen",
       help: "Deze pagina tonen, of sluiten",
     },

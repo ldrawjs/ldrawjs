@@ -823,15 +823,50 @@ describe("keyboard shortcuts", () => {
     const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
     editor.select([a.id], "replace");
 
-    // W A S D move, whatever letters those keys type.
+    // W A S D move, whatever letters those keys type: A and D across the screen, W and S up and down.
     expect(handleKey(editor, key("KeyW"))).toBe(true);
-    expect(document.parts[0]!.position).toEqual([0, -24, 20]);
+    expect(document.parts[0]!.position).toEqual([0, -32, 0]);
     handleKey(editor, key("KeyD"));
+    expect(document.parts[0]!.position).toEqual([20, -32, 0]);
     handleKey(editor, key("KeyS"));
     handleKey(editor, key("KeyA"));
     expect(document.parts[0]!.position).toEqual([0, -24, 0]);
+    // Page Up and Page Down do what W and S do.
     handleKey(editor, key("PageUp"));
     expect(document.parts[0]!.position).toEqual([0, -32, 0]);
+    handleKey(editor, key("PageDown"));
+    expect(document.parts[0]!.position).toEqual([0, -24, 0]);
+    dispose();
+  });
+
+  it("move left and right along the axis that runs across the screen, whichever side the model is seen from", () => {
+    const { editor, document, dispose } = setup();
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    editor.select([a.id], "replace");
+    const position = () => document.parts[0]!.position;
+
+    // From the front, "right" is along X.
+    lookFrom(editor, FRONT);
+    handleKey(editor, key("KeyD"));
+    expect(position()).toEqual([20, -24, 0]);
+    handleKey(editor, key("KeyA"));
+
+    // A little off to one side it still goes along X, not at a slant: the nearest axis is the one.
+    lookFrom(editor, { x: 0.4, z: 1 });
+    handleKey(editor, key("KeyD"));
+    expect(position()).toEqual([20, -24, 0]);
+    handleKey(editor, key("KeyA"));
+
+    // From the side, the axis across the screen is Z, and the same key moves along that.
+    lookFrom(editor, { x: 1, z: 0.2 });
+    handleKey(editor, key("KeyD"));
+    expect(position()).toEqual([0, -24, -20]);
+    handleKey(editor, key("KeyA"));
+    expect(position()).toEqual([0, -24, 0]);
+
+    // Up is up from wherever the model is seen.
+    handleKey(editor, key("KeyW"));
+    expect(position()).toEqual([0, -32, 0]);
     dispose();
   });
 
@@ -851,7 +886,7 @@ describe("keyboard shortcuts", () => {
     editor.select([a.id], "replace");
     handleKey(editor, key("KeyW"));
     expect(slides).toHaveLength(4);
-    expect(document.parts[0]!.position).toEqual([0, -24, 20]);
+    expect(document.parts[0]!.position).toEqual([0, -32, 0]);
     // Up and down have nothing to do with the floor.
     document.setSelection([]);
     handleKey(editor, key("PageUp"));

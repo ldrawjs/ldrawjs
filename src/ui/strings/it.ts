@@ -161,6 +161,11 @@ export const it: Strings = {
     title: "Tastiera e mouse",
     layoutNote:
       "Le scorciatoie dipendono dalla posizione del tasto sulla tastiera, non dalla lettera che scrive: funzionano quindi allo stesso modo con qualsiasi lingua di tastiera.",
+    tabs: {
+      keyboard: "Tastiera",
+      mouse: "Mouse",
+      general: "Generale",
+    },
     sections: {
       file: "File",
       edit: "Modifica",
@@ -184,7 +189,8 @@ export const it: Strings = {
       cancel: "Smetti di posizionare, annulla un trascinamento o deseleziona",
       turn: "Ruota la selezione, o il pezzo che stai posizionando",
       tip: "Inclinala all'indietro, o verso di te",
-      move: "Sposta la selezione di un passo di aggancio. Senza selezione, fai scorrere il pavimento",
+      move:
+        "Sposta la selezione di un passo di aggancio a sinistra o a destra, come appare sullo schermo. Senza selezione, W A S D fanno scorrere il pavimento",
       lift: "Sposta la selezione in alto o in basso dell'altezza di una piastra",
       help: "Mostra questa pagina, o chiudila",
     },

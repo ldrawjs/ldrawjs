@@ -162,6 +162,11 @@ export const fr: Strings = {
     title: "Clavier et souris",
     layoutNote:
       "Les raccourcis dépendent de la position de la touche sur le clavier, pas de la lettre qu'elle saisit : ils fonctionnent donc de la même façon quelle que soit la langue du clavier.",
+    tabs: {
+      keyboard: "Clavier",
+      mouse: "Souris",
+      general: "Général",
+    },
     sections: {
       file: "Fichier",
       edit: "Édition",
@@ -185,7 +190,8 @@ export const fr: Strings = {
       cancel: "Arrêter le placement, annuler un glissement ou effacer la sélection",
       turn: "Tourner la sélection, ou la pièce en cours de placement",
       tip: "La basculer vers l'arrière, ou vers vous",
-      move: "Déplacer la sélection d'un pas d'aimantation. Sans sélection, faire glisser le sol",
+      move:
+        "Déplacer la sélection d'un pas d'aimantation vers la gauche ou la droite, tel que vu à l'écran. Sans sélection, W A S D font glisser le sol",
       lift: "Monter ou descendre la sélection d'une hauteur de plaque",
       help: "Afficher cette page, ou la fermer",
     },

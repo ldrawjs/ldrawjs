@@ -163,6 +163,11 @@ export const de: Strings = {
     title: "Tastatur und Maus",
     layoutNote:
       "Tastenkürzel richten sich nach der Position einer Taste auf der Tastatur, nicht nach dem Buchstaben, den sie schreibt. So funktionieren sie mit jeder Tastatursprache gleich.",
+    tabs: {
+      keyboard: "Tastatur",
+      mouse: "Maus",
+      general: "Allgemein",
+    },
     sections: {
       file: "Datei",
       edit: "Bearbeiten",
@@ -186,7 +191,8 @@ export const de: Strings = {
       cancel: "Platzieren beenden, Ziehen abbrechen oder Auswahl aufheben",
       turn: "Auswahl drehen, oder das Teil, das gerade platziert wird",
       tip: "Nach hinten kippen, oder nach vorn",
-      move: "Auswahl um einen Rasterschritt bewegen. Ohne Auswahl: den Boden verschieben",
+      move:
+        "Auswahl um einen Rasterschritt nach links oder rechts bewegen, wie auf dem Bildschirm gesehen. Ohne Auswahl verschieben W A S D den Boden",
       lift: "Auswahl um eine Plattenhöhe nach oben oder unten bewegen",
       help: "Diese Seite anzeigen, oder schließen",
     },

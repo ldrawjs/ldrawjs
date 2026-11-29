@@ -161,6 +161,11 @@ export const zh: Strings = {
   help: {
     title: "键盘和鼠标",
     layoutNote: "快捷键按按键在键盘上的位置识别，而不是按它输入的字符，因此在任何键盘语言下用法都一样。",
+    tabs: {
+      keyboard: "键盘",
+      mouse: "鼠标",
+      general: "常规",
+    },
     sections: {
       file: "文件",
       edit: "编辑",
@@ -184,7 +189,8 @@ export const zh: Strings = {
       cancel: "停止放置、取消拖动或清除选择",
       turn: "旋转所选内容，或正在放置的零件",
       tip: "向远离你或朝向你的方向翻转",
-      move: "将所选内容移动一个吸附步长。未选择任何内容时，平移地面",
+      move:
+        "将所选内容按屏幕上的方向向左或向右移动一个吸附步长。未选择任何内容时，W A S D 平移地面",
       lift: "将所选内容上移或下移一块薄板的高度",
       help: "显示或关闭此页面",
     },
