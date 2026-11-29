@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/ldrawjs/ldrawjs/compare/studio-v0.3.0...studio-v0.4.0) (2026-11-29)
+
+
+### Features
+
+* turn parts with rings, in a mode of its own ([1b93ff4](https://github.com/ldrawjs/ldrawjs/commit/1b93ff45951d3f1e2132c87d4251e8dfc1f9a181))
+
 ## [0.3.0](https://github.com/ldrawjs/ldrawjs/compare/studio-v0.2.0...studio-v0.3.0) (2026-11-29)
 
 
