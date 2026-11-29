@@ -192,7 +192,8 @@ export const zh: Strings = {
 
   help: {
     title: "键盘和鼠标",
-    layoutNote: "快捷键按按键在键盘上的位置识别，而不是按它输入的字符，因此在任何键盘语言下用法都一样。",
+    layoutNote:
+      "带 Ctrl 或 ⌘ 的快捷键按键上的字母来识别，任何键盘都一样：无论 Z 在哪里，Z 都是撤销。在没有拉丁字母的键盘上，则按按键的位置识别。W A S D 始终按位置识别：左手下方的四个键。",
     tabs: {
       keyboard: "键盘",
       mouse: "鼠标",

@@ -192,7 +192,7 @@ export const es: Strings = {
   help: {
     title: "Teclado y ratón",
     layoutNote:
-      "Los atajos dependen de la posición de la tecla en el teclado, no de la letra que escribe, así que funcionan igual con cualquier idioma de teclado.",
+      "Los atajos con Ctrl o ⌘ van por la letra de la tecla, en cualquier teclado: Z deshace esté donde esté. En un teclado sin letras latinas van por la posición de la tecla. W A S D van siempre por la posición: las cuatro teclas bajo la mano izquierda.",
     tabs: {
       keyboard: "Teclado",
       mouse: "Ratón",

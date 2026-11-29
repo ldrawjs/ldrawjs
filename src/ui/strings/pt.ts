@@ -195,7 +195,7 @@ export const pt: Strings = {
   help: {
     title: "Teclado e mouse",
     layoutNote:
-      "Os atalhos dependem da posição da tecla no teclado, não da letra que ela digita, por isso funcionam da mesma forma em qualquer idioma de teclado.",
+      "Os atalhos com Ctrl ou ⌘ seguem a letra da tecla, em qualquer teclado: Z desfaz, onde quer que esteja. Em um teclado sem letras latinas, seguem a posição da tecla. W A S D seguem sempre a posição: as quatro teclas sob a mão esquerda.",
     tabs: {
       keyboard: "Teclado",
       mouse: "Mouse",

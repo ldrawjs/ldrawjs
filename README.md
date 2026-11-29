@@ -120,8 +120,10 @@ the list of what it cannot do yet is further down, and it is not short.
 | `Esc` | Cancel a drag, put the rings away, or clear the selection. |
 | `F1` | Show the help page, or close it. |
 
-Shortcuts go by where a key is on the keyboard, not by the letter it types,
-so they work the same in any keyboard language. **Help → Keyboard and
+Shortcuts with `Ctrl/Cmd` go by the letter on the key, on any keyboard: `Z`
+is undo wherever `Z` is. On a keyboard without Latin letters they go by where
+the key is. `W` `A` `S` `D` always go by where the keys are: the four under
+the left hand, whatever is printed on them. **Help → Keyboard and
 Mouse** shows all of this inside the app, on three tabs: the keyboard, the
 mouse, and the rest of the interface.
 

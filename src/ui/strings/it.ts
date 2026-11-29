@@ -192,7 +192,7 @@ export const it: Strings = {
   help: {
     title: "Tastiera e mouse",
     layoutNote:
-      "Le scorciatoie dipendono dalla posizione del tasto sulla tastiera, non dalla lettera che scrive: funzionano quindi allo stesso modo con qualsiasi lingua di tastiera.",
+      "Le scorciatoie con Ctrl o ⌘ seguono la lettera sul tasto, su qualsiasi tastiera: Z annulla, ovunque si trovi. Su una tastiera senza lettere latine seguono la posizione del tasto. W A S D seguono sempre la posizione: i quattro tasti sotto la mano sinistra.",
     tabs: {
       keyboard: "Tastiera",
       mouse: "Mouse",

@@ -193,7 +193,7 @@ export const fr: Strings = {
   help: {
     title: "Clavier et souris",
     layoutNote:
-      "Les raccourcis dépendent de la position de la touche sur le clavier, pas de la lettre qu'elle saisit : ils fonctionnent donc de la même façon quelle que soit la langue du clavier.",
+      "Les raccourcis avec Ctrl ou ⌘ suivent la lettre inscrite sur la touche, quel que soit le clavier : Z annule, où que soit Z. Sur un clavier sans lettres latines, ils suivent la position de la touche. W A S D suivent toujours la position : les quatre touches sous la main gauche.",
     tabs: {
       keyboard: "Clavier",
       mouse: "Souris",

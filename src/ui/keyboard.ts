@@ -8,9 +8,16 @@ import { strings, type Strings } from "./strings";
  * The table is what the keyboard obeys, what the help page lists and what a
  * menu shows beside its items, so the three cannot drift apart.
  *
- * Keys are matched by their position on the keyboard (`event.code`), not by
- * the character they type, so that the shortcuts stay put on keyboards set
- * to another language.
+ * A shortcut with Ctrl or ⌘ and a letter is matched by the letter the key
+ * types (`event.key`): Ctrl+Z is the key with Z on it, wherever a keyboard
+ * has it. On a French keyboard that key is where W is on an English one, on
+ * a German one where Y is. Where the key types no Latin letter at all
+ * (Hebrew, Russian, Arabic) there is no letter to go by, and the shortcut
+ * goes by the key's position (`event.code`).
+ *
+ * Every other key is matched by its position. For W A S D that is the
+ * point: they are four keys under the left hand, whatever is printed on
+ * them.
  */
 
 /** What a shortcut may act on. */
@@ -21,7 +28,10 @@ interface KeyContext {
 
 /** One key, alone or with modifiers, and what it does. */
 export interface Key {
-  /** Where the key is on the keyboard (`event.code`). */
+  /**
+   * Where the key is on an English keyboard (`event.code`). For a letter
+   * with Ctrl or ⌘ that is also which letter is meant: `KeyZ` is Z.
+   */
   readonly code: string;
   /** Pressed with Ctrl, or with ⌘ on a Mac. */
   readonly command?: boolean;
@@ -193,6 +203,28 @@ export const SHORTCUTS: readonly ShortcutSection[] = table;
 
 const ALL: readonly Shortcut[] = SHORTCUTS.flatMap((section) => section.shortcuts);
 
+/** The letter a shortcut with Ctrl or ⌘ is named for, in lower case; none for any other key. */
+function letterOf(key: Key): string | null {
+  const letter = key.command ? /^Key([A-Z])$/.exec(key.code)?.[1] : undefined;
+  return letter?.toLowerCase() ?? null;
+}
+
+/**
+ * Whether a pressed key is the key of a shortcut, modifiers aside.
+ *
+ * A letter shortcut is the key that types its letter. If the pressed key
+ * types some other Latin letter, it is another key, even if it sits where
+ * the letter is on an English keyboard. If it types no Latin letter, the
+ * keyboard has none there, and the place is all there is to go by.
+ */
+function isKey(key: Key, event: Pick<KeyboardEvent, "code" | "key">): boolean {
+  const letter = letterOf(key);
+  if (letter === null) return key.code === event.code;
+  // A key event made up for a test may have no `key` at all.
+  const typed = /^[a-z]$/i.test(event.key ?? "") ? event.key.toLowerCase() : null;
+  return typed === null ? key.code === event.code : typed === letter;
+}
+
 /**
  * Does what a pressed key is the shortcut for.
  *
@@ -204,7 +236,7 @@ export function handleKey(editor: Editor, event: KeyboardEvent, files?: FileActi
   if (event.altKey && !command) return false;
   for (const shortcut of ALL) {
     for (const key of shortcut.keys) {
-      if (key.code !== event.code || (key.command ?? false) !== command) continue;
+      if (!isKey(key, event) || (key.command ?? false) !== command) continue;
       if (key.shift !== undefined && key.shift !== event.shiftKey) continue;
       return key.run({ editor, files }) !== false;
     }

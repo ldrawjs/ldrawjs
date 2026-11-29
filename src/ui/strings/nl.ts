@@ -192,7 +192,7 @@ export const nl: Strings = {
   help: {
     title: "Toetsenbord en muis",
     layoutNote:
-      "Sneltoetsen gaan uit van de plaats van een toets op het toetsenbord, niet van de letter die hij typt. Daardoor werken ze hetzelfde in elke toetsenbordtaal.",
+      "Sneltoetsen met Ctrl of ⌘ gaan uit van de letter op de toets, op elk toetsenbord: Z is ongedaan maken, waar Z ook zit. Op een toetsenbord zonder Latijnse letters gaan ze uit van de plaats van de toets. W A S D gaan altijd uit van de plaats: de vier toetsen onder de linkerhand.",
     tabs: {
       keyboard: "Toetsenbord",
       mouse: "Muis",

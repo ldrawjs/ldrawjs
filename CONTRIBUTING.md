@@ -89,9 +89,11 @@ A few rules follow from this, and most review comments come back to them:
 - **A new language** is a table in `src/ui/strings/` and a line in
   `LANGUAGES` in `src/ui/language.ts`. Tables are fetched when their language
   is chosen, so nothing but that line may import one.
-- **Shortcuts are matched by `event.code`**, the position of the key, not by
-  the character it types. The editor is used on keyboards set to other
-  languages.
+- **A shortcut with Ctrl or ⌘ and a letter is matched by the letter the key
+  types** (`event.key`), so that Ctrl+Z is the key with Z on it on a French or
+  German keyboard too. Where a keyboard has no Latin letters it goes by the
+  position of the key (`event.code`), and so do all other keys: `W` `A` `S`
+  `D` are four keys under the left hand, whatever is printed on them.
 - **Colours and sizes in CSS come from the variables** at the top of
   `src/ui/styles.css`. Both the light and the dark theme must keep working.
 - **This is Solid 2**, which differs from Solid 1 in ways that matter: effects

@@ -199,7 +199,7 @@ export const en = {
   help: {
     title: "Keyboard and mouse",
     layoutNote:
-      "Shortcuts go by where a key is on the keyboard, not by the letter it types, so they work the same in any keyboard language.",
+      "Shortcuts with Ctrl or ⌘ go by the letter on the key, on any keyboard: Z is undo wherever Z is. On a keyboard without Latin letters they go by where the key is. W A S D always go by where the keys are: the four under the left hand.",
     /** The pages the help is divided into. */
     tabs: {
       keyboard: "Keyboard",

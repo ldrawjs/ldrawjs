@@ -199,7 +199,7 @@ export const pl: Strings = {
   help: {
     title: "Klawiatura i mysz",
     layoutNote:
-      "Skróty zależą od położenia klawisza na klawiaturze, a nie od litery, którą wpisuje, więc działają tak samo w każdym języku klawiatury.",
+      "Skróty z Ctrl lub ⌘ zależą od litery na klawiszu, na każdej klawiaturze: Z cofa, gdziekolwiek jest. Na klawiaturze bez liter łacińskich zależą od położenia klawisza. W A S D zawsze zależą od położenia: cztery klawisze pod lewą ręką.",
     tabs: {
       keyboard: "Klawiatura",
       mouse: "Mysz",

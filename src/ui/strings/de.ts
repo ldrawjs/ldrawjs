@@ -193,7 +193,7 @@ export const de: Strings = {
   help: {
     title: "Tastatur und Maus",
     layoutNote:
-      "Tastenkürzel richten sich nach der Position einer Taste auf der Tastatur, nicht nach dem Buchstaben, den sie schreibt. So funktionieren sie mit jeder Tastatursprache gleich.",
+      "Kurzbefehle mit Strg oder ⌘ richten sich nach dem Buchstaben auf der Taste, auf jeder Tastatur: Z ist Rückgängig, wo immer Z liegt. Auf einer Tastatur ohne lateinische Buchstaben richten sie sich nach der Position der Taste. W A S D richten sich immer nach der Position: die vier Tasten unter der linken Hand.",
     tabs: {
       keyboard: "Tastatur",
       mouse: "Maus",

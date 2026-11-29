@@ -1157,13 +1157,111 @@ describe("keyboard shortcuts", () => {
     return { code, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...modifiers } as KeyboardEvent;
   }
 
-  it("go by where the key is, so they work on any keyboard language", () => {
+  describe("with Ctrl or ⌘ and a letter", () => {
+    /** An editor with one part moved once: something to undo, and then to redo. */
+    function moved() {
+      const made = setup();
+      lookFrom(made.editor, FRONT);
+      const a = made.document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+      made.editor.select([a.id], "replace");
+      made.editor.nudge("right");
+      return { ...made, x: () => made.document.parts[0]!.position[0] };
+    }
+    const ctrl = (code: string, typed: string, more: Partial<KeyboardEvent> = {}) =>
+      key(code, { key: typed, ctrlKey: true, ...more });
+
+    it("go by the letter on the key where the keyboard is English", () => {
+      const { editor, x, dispose } = moved();
+      expect(handleKey(editor, ctrl("KeyZ", "z"))).toBe(true);
+      expect(x()).toBe(0);
+      expect(handleKey(editor, ctrl("KeyY", "y"))).toBe(true);
+      expect(x()).toBe(20);
+      dispose();
+    });
+
+    it("undo with the key that has Z on it on a French keyboard, where W is on an English one", () => {
+      const { editor, x, dispose } = moved();
+      expect(handleKey(editor, ctrl("KeyW", "z"))).toBe(true);
+      expect(x()).toBe(0);
+      // With Shift it is redo, and the key then types a capital.
+      expect(handleKey(editor, ctrl("KeyW", "Z", { shiftKey: true }))).toBe(true);
+      expect(x()).toBe(20);
+      // The key where Z is on an English keyboard has W on it: not a shortcut of the editor's, and left to the browser.
+      expect(handleKey(editor, ctrl("KeyZ", "w"))).toBe(false);
+      expect(x()).toBe(20);
+      dispose();
+    });
+
+    it("undo with Z and redo with Y on a German keyboard, where the two have changed places", () => {
+      const { editor, x, dispose } = moved();
+      // Going by position, this key would be redo.
+      expect(handleKey(editor, ctrl("KeyY", "z"))).toBe(true);
+      expect(x()).toBe(0);
+      expect(handleKey(editor, ctrl("KeyZ", "y"))).toBe(true);
+      expect(x()).toBe(20);
+      dispose();
+    });
+
+    it("go by where the key is on a keyboard that has no Latin letters", () => {
+      const { editor, x, dispose } = moved();
+      // Hebrew, Russian and Arabic: what the key in the place of Z types on each.
+      for (const typed of ["ז", "я", "ئ"]) {
+        expect(handleKey(editor, ctrl("KeyZ", typed))).toBe(true);
+        expect(x()).toBe(0);
+        expect(handleKey(editor, ctrl("KeyZ", typed, { shiftKey: true }))).toBe(true);
+        expect(x()).toBe(20);
+      }
+      // A key that types nothing by itself, or one the browser has no name for, goes by its place too.
+      expect(handleKey(editor, ctrl("KeyZ", "Dead"))).toBe(true);
+      expect(handleKey(editor, ctrl("KeyZ", "Unidentified", { shiftKey: true }))).toBe(true);
+      dispose();
+    });
+
+    it("work with ⌘ as with Ctrl, and for the other letters as for Z", () => {
+      const { editor, document, dispose } = moved();
+      expect(handleKey(editor, key("KeyW", { key: "z", metaKey: true }))).toBe(true);
+      expect(document.parts[0]!.position[0]).toBe(0);
+      // Select All on a French keyboard: A is where Q is on an English one.
+      document.clearSelection();
+      expect(handleKey(editor, ctrl("KeyQ", "a"))).toBe(true);
+      expect(document.selection.size).toBe(1);
+      // Duplicate, whose letter is in the same place on all three.
+      expect(handleKey(editor, ctrl("KeyD", "d"))).toBe(true);
+      expect(document.parts).toHaveLength(2);
+      dispose();
+    });
+  });
+
+  it("move with the four keys under the left hand, whatever letters are on them", () => {
+    const { editor, document, dispose } = setup();
+    lookFrom(editor, FRONT);
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    editor.select([a.id], "replace");
+    const y = () => document.parts[0]!.position[1];
+    const x = () => document.parts[0]!.position[0];
+
+    // A French keyboard has Z Q S D printed on those four keys.
+    expect(handleKey(editor, key("KeyW", { key: "z" }))).toBe(true);
+    expect(y()).toBe(-32);
+    expect(handleKey(editor, key("KeyS", { key: "s" }))).toBe(true);
+    expect(y()).toBe(-24);
+    expect(handleKey(editor, key("KeyA", { key: "q" }))).toBe(true);
+    expect(x()).toBe(-20);
+    expect(handleKey(editor, key("KeyD", { key: "d" }))).toBe(true);
+    expect(x()).toBe(0);
+    // And the key with W on it, which is elsewhere, moves nothing.
+    expect(handleKey(editor, key("KeyZ", { key: "w" }))).toBe(false);
+    expect([x(), y()]).toEqual([0, -24]);
+    dispose();
+  });
+
+  it("move with W A S D, and up and down with Page Up and Page Down as well", () => {
     const { editor, document, dispose } = setup();
     lookFrom(editor, FRONT);
     const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
     editor.select([a.id], "replace");
 
-    // W A S D move, whatever letters those keys type: A and D across the screen, W and S up and down.
+    // A and D across the screen, W and S up and down.
     expect(handleKey(editor, key("KeyW"))).toBe(true);
     expect(document.parts[0]!.position).toEqual([0, -32, 0]);
     handleKey(editor, key("KeyD"));
