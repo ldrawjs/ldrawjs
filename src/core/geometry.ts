@@ -87,6 +87,42 @@ export function axisRotation(axis: Axis, degrees: number): Matrix3 {
 }
 
 /**
+ * Whether a matrix only turns what it is applied to: its axes are square to
+ * each other and of length one, and it does not mirror. Model files have
+ * parts that are stretched or mirrored, which no turn of another part can
+ * follow.
+ */
+export function isRotation(m: Matrix3): boolean {
+  const column = (i: number): Vec3 => [m[i]!, m[3 + i]!, m[6 + i]!];
+  const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const [x, y, z] = [column(0), column(1), column(2)];
+  const off = (value: number) => Math.abs(value) > 1e-3;
+  if ([dot(x, x) - 1, dot(y, y) - 1, dot(z, z) - 1, dot(x, y), dot(y, z), dot(x, z)].some(off)) return false;
+  const cross: Vec3 = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+  return dot(cross, z) > 0;
+}
+
+/**
+ * A turn by any angle about any axis through the origin; `axis` is a unit
+ * vector. The turn that takes one direction onto another is about the axis
+ * square to both, by the angle between them.
+ */
+export function rotationAbout(axis: Vec3, radians: number): Matrix3 {
+  const [x, y, z] = axis;
+  const c = Math.cos(radians);
+  const s = Math.sin(radians);
+  const t = 1 - c;
+  // Whole quarter turns about the model's own axes come out exact.
+  const tidy = (value: number) => Math.round(value * 1e9) / 1e9 + 0;
+  // prettier-ignore
+  return [
+    t * x * x + c,     t * x * y - s * z, t * x * z + s * y,
+    t * x * y + s * z, t * y * y + c,     t * y * z - s * x,
+    t * x * z - s * y, t * y * z + s * x, t * z * z + c,
+  ].map(tidy) as unknown as Matrix3;
+}
+
+/**
  * A part's rotation after a further turn.
  *
  * Unlike `multiply`, which is for quarter turns and rounds what it makes to

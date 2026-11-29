@@ -85,6 +85,35 @@ export const en = {
     unit: "LDU",
     /** Whether a part held over the studs of another is pulled onto them. */
     toStuds: "Snap to Studs",
+    /** The step that parts move by up and down, by its size in LDU: 8 is the height of a plate. */
+    height: {
+      title: "Height Step",
+      steps: {
+        24: "1 Brick",
+        8: "1 Plate",
+        4: "1/2 Plate",
+        1: "Fine",
+      },
+    },
+    /** The step the rings turn the selection by with Shift held. */
+    angle: "Rotation Step",
+  },
+
+  /** The building steps of the model: the panel that lists them, and the commands that go between and change them. */
+  timeline: {
+    title: "Timeline",
+    step: "Step",
+    menu: "Steps",
+    first: "First Step",
+    previous: "Previous Step",
+    next: "Next Step",
+    last: "Last Step",
+    insertBefore: "Insert Step Before",
+    insertAfter: "Insert Step After",
+    remove: "Remove Step",
+    earlier: "Show Earlier",
+    later: "Show Later",
+    moveHere: "Move Selection Here",
   },
 
   docks: {
@@ -214,6 +243,8 @@ export const en = {
       mouse: "Mouse, in the 3D view",
       tree: "Mouse, in the model list",
       panels: "Mouse, on the panels",
+      steps: "Building steps",
+      timeline: "Mouse, in the timeline",
     },
     keys: {
       open: "Open a model",
@@ -232,7 +263,9 @@ export const en = {
       tip: "Tip it away, or towards you",
       move:
         "Move the selection one snap step left or right, as seen on screen. With nothing selected, W A S D slide the floor",
-      lift: "Move the selection up or down one plate",
+      lift: "Move the selection up or down one height step",
+      step: "Go to the previous or the next building step",
+      stepEnds: "Go to the first or the last step",
       help: "Show this page, or close it",
     },
     mouse: {
@@ -260,7 +293,13 @@ export const en = {
       turnMode: "Bring out the rings that turn it, or put them away",
       dragRing: "Drag a ring",
       turn: "Turn the selected parts about that ring's axis",
-      turnSteps: "Turn them in steps of 15°",
+      turnSteps: "Turn them in steps",
+      dragHandle: "Drag an arrow or a square",
+      slide: "Move the selected parts along that axis, or in that plane",
+      clickStep: "Click a step",
+      goToStep: "Show the model as it is at that step",
+      dragToStep: "Drag a part onto a step",
+      moveToStep: "Add it in that step instead",
       treeToggle: "Close the group, or open it",
       treeRename: "Rename the group",
       dragTab: "Drag a tab",

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { EditorDocument } from "./document";
 import { quarterTurns } from "./geometry";
 import { parseModel, resolveAliases, serializeModel } from "./ldraw";
-import { IDENTITY_ROTATION } from "./model";
+import { IDENTITY_ROTATION, type PartInstance } from "./model";
 
 const SIMPLE = [
   "0 Little Car",
@@ -35,9 +35,25 @@ describe("parseModel", () => {
   it("keeps the header and the lines between parts", () => {
     const model = parseModel(SIMPLE, "fallback.ldr");
     expect(model.preamble).toEqual(["0 Little Car", "0 Name: car.ldr", "0 Author: Someone", ""]);
-    expect(model.parts[0]!.trailing).toEqual(["0 STEP"]);
+    // The ends of steps are understood, and are not also kept as text.
+    expect(model.parts[0]!.trailing).toBeUndefined();
     expect(model.parts[1]!.trailing).toEqual(["0 // a note about the plate"]);
-    expect(model.parts[2]!.trailing).toEqual(["0 STEP"]);
+    expect(model.parts[2]!.trailing).toBeUndefined();
+  });
+
+  it("puts each part in the building step it is written in", () => {
+    const model = parseModel(SIMPLE, "fallback.ldr");
+    // The first step is the one a part is in that says nothing.
+    expect(model.parts.map((p) => p.step)).toEqual([undefined, 2, 2]);
+    // LPub's ROTSTEP ends a step as STEP does. A step with nothing in it still counts.
+    const more = parseModel(
+      ["0 Steps", "0 STEP", "1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat", "0 ROTSTEP 30 45 0 ABS", "0 STEP", "1 4 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat"].join(
+        "\n",
+      ),
+      "steps.ldr",
+    );
+    expect(more.parts.map((p) => p.step)).toEqual([2, 4]);
+    expect(more.preamble).toEqual(["0 Steps"]);
   });
 
   it("names a model after its file unless the file names it", () => {
@@ -151,10 +167,35 @@ describe("serializeModel", () => {
         "0 // a note about the plate",
         // The file name comes back in lower case; the colour in hexadecimal.
         "1 0x2FF8000 0 -40 0 1 0 0 0 1 0 0 0 1 3005.dat",
-        "0 STEP",
+        // The end of the last step is not written: there is nothing after it to keep apart from.
         "",
       ].join("\r\n"),
     );
+  });
+
+  it("writes the parts of a step together and the steps in order, wherever the parts are in the model", () => {
+    const part = (y: number, step?: number): PartInstance => ({
+      id: `p${y}`,
+      part: "3001",
+      color: 4,
+      position: [0, y, 0],
+      rotation: IDENTITY_ROTATION,
+      ...(step === undefined ? {} : { step }),
+    });
+    // The third step has nothing in it, and still takes its line.
+    const text = serializeModel({ preamble: ["0 Steps"], parts: [part(-48, 4), part(0), part(-24, 2), part(-72, 2)] });
+    expect(text.split("\r\n").map((line) => line.split(" ").slice(0, 4).join(" "))).toEqual([
+      "0 Steps",
+      "1 4 0 0",
+      "0 STEP",
+      "1 4 0 -24",
+      "1 4 0 -72",
+      "0 STEP",
+      "0 STEP",
+      "1 4 0 -48",
+      "",
+    ]);
+    expect(parseModel(text, "steps.ldr").parts.map((p) => p.step)).toEqual([undefined, 2, 2, 4]);
   });
 
   it("writes numbers plainly", () => {
@@ -229,7 +270,9 @@ describe("groups in model files", () => {
     ]);
     // The group lines are understood, so they are not also kept as text.
     expect(model.preamble).toEqual(["0 Grouped"]);
-    expect(model.parts.flatMap((part) => part.trailing ?? [])).toEqual(["0 STEP"]);
+    expect(model.parts.flatMap((part) => part.trailing ?? [])).toEqual([]);
+    // A step ends inside a group, and the group goes on in the next.
+    expect(model.parts.map((part) => part.step)).toEqual([undefined, undefined, undefined, 2, 2, 2]);
   });
 
   it("writes them back exactly as they were", () => {

@@ -78,6 +78,32 @@ export const es: Strings = {
     },
     unit: "LDU",
     toStuds: "Ajustar a las espigas",
+    height: {
+      title: "Paso de altura",
+      steps: {
+        24: "1 ladrillo",
+        8: "1 placa",
+        4: "1/2 placa",
+        1: "Fino",
+      },
+    },
+    angle: "Paso de giro",
+  },
+
+  timeline: {
+    title: "Línea de tiempo",
+    step: "Paso",
+    menu: "Pasos",
+    first: "Primer paso",
+    previous: "Paso anterior",
+    next: "Paso siguiente",
+    last: "Último paso",
+    insertBefore: "Insertar paso antes",
+    insertAfter: "Insertar paso después",
+    remove: "Quitar paso",
+    earlier: "Mostrar antes",
+    later: "Mostrar después",
+    moveHere: "Mover la selección aquí",
   },
 
   docks: {
@@ -206,6 +232,8 @@ export const es: Strings = {
       mouse: "Ratón, en la vista 3D",
       tree: "Ratón, en la lista del modelo",
       panels: "Ratón, en los paneles",
+      steps: "Pasos de construcción",
+      timeline: "Ratón, en la línea de tiempo",
     },
     keys: {
       open: "Abrir un modelo",
@@ -224,7 +252,9 @@ export const es: Strings = {
       tip: "Inclinarla hacia atrás, o hacia ti",
       move:
         "Mover la selección un paso de ajuste a la izquierda o a la derecha, tal como se ve en pantalla. Sin nada seleccionado, W A S D deslizan el suelo",
-      lift: "Subir o bajar la selección la altura de una placa",
+      lift: "Subir o bajar la selección un paso de altura",
+      step: "Ir al paso de construcción anterior o al siguiente",
+      stepEnds: "Ir al primer paso o al último",
       help: "Mostrar esta página, o cerrarla",
     },
     mouse: {
@@ -252,7 +282,13 @@ export const es: Strings = {
       turnMode: "Mostrar los anillos para girarla, u ocultarlos",
       dragRing: "Arrastrar un anillo",
       turn: "Girar las piezas seleccionadas alrededor del eje de ese anillo",
-      turnSteps: "Girarlas en pasos de 15°",
+      turnSteps: "Girarlas por pasos",
+      dragHandle: "Arrastrar una flecha o un cuadrado",
+      slide: "Mover las piezas seleccionadas a lo largo de ese eje, o en ese plano",
+      clickStep: "Clic en un paso",
+      goToStep: "Mostrar el modelo tal como está en ese paso",
+      dragToStep: "Arrastrar una pieza a un paso",
+      moveToStep: "Añadirla en ese paso",
       treeToggle: "Cerrar el grupo, o abrirlo",
       treeRename: "Renombrar el grupo",
       dragTab: "Arrastrar una pestaña",

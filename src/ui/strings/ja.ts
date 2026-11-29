@@ -78,6 +78,32 @@ export const ja: Strings = {
     },
     unit: "LDU",
     toStuds: "スタッドにスナップ",
+    height: {
+      title: "高さのステップ",
+      steps: {
+        24: "ブロック 1 個",
+        8: "プレート 1 枚",
+        4: "プレート 1/2 枚",
+        1: "細かく",
+      },
+    },
+    angle: "回転のステップ",
+  },
+
+  timeline: {
+    title: "タイムライン",
+    step: "ステップ",
+    menu: "ステップ",
+    first: "最初のステップ",
+    previous: "前のステップ",
+    next: "次のステップ",
+    last: "最後のステップ",
+    insertBefore: "前にステップを挿入",
+    insertAfter: "後にステップを挿入",
+    remove: "ステップを削除",
+    earlier: "早いステップで表示",
+    later: "遅いステップで表示",
+    moveHere: "選択をここへ移動",
   },
 
   docks: {
@@ -206,6 +232,8 @@ export const ja: Strings = {
       mouse: "マウス（3D ビュー）",
       tree: "マウス（モデルリスト）",
       panels: "マウス（パネル）",
+      steps: "組み立てステップ",
+      timeline: "マウス（タイムライン）",
     },
     keys: {
       open: "モデルを開く",
@@ -224,7 +252,9 @@ export const ja: Strings = {
       tip: "奥または手前に倒す",
       move:
         "選択をスナップ 1 段分、画面上の左または右へ移動。何も選択していないときは W A S D で床をスライド",
-      lift: "選択をプレート 1 枚分上下に移動",
+      lift: "選択を高さのステップ 1 つ分上下に移動",
+      step: "前または次の組み立てステップへ移動",
+      stepEnds: "最初または最後のステップへ移動",
       help: "このページを表示、または閉じる",
     },
     mouse: {
@@ -252,7 +282,13 @@ export const ja: Strings = {
       turnMode: "回転リングを表示、または隠す",
       dragRing: "リングをドラッグ",
       turn: "選択したパーツをそのリングの軸まわりに回転",
-      turnSteps: "15° 刻みで回転",
+      turnSteps: "ステップ刻みで回転",
+      dragHandle: "矢印または四角をドラッグ",
+      slide: "選択したパーツをその軸に沿って、またはその平面内で移動",
+      clickStep: "ステップをクリック",
+      goToStep: "そのステップでのモデルを表示",
+      dragToStep: "パーツをステップへドラッグ",
+      moveToStep: "そのステップで追加する",
       treeToggle: "グループを閉じる、または開く",
       treeRename: "グループの名前を変更",
       dragTab: "タブをドラッグ",

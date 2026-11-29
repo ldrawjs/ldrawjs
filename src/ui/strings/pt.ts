@@ -81,6 +81,32 @@ export const pt: Strings = {
     },
     unit: "LDU",
     toStuds: "Encaixar nos pinos",
+    height: {
+      title: "Passo de altura",
+      steps: {
+        24: "1 tijolo",
+        8: "1 placa",
+        4: "1/2 placa",
+        1: "Fino",
+      },
+    },
+    angle: "Passo de giro",
+  },
+
+  timeline: {
+    title: "Linha do tempo",
+    step: "Passo",
+    menu: "Passos",
+    first: "Primeiro passo",
+    previous: "Passo anterior",
+    next: "Próximo passo",
+    last: "Último passo",
+    insertBefore: "Inserir passo antes",
+    insertAfter: "Inserir passo depois",
+    remove: "Remover passo",
+    earlier: "Mostrar antes",
+    later: "Mostrar depois",
+    moveHere: "Mover a seleção para cá",
   },
 
   docks: {
@@ -209,6 +235,8 @@ export const pt: Strings = {
       mouse: "Mouse, na vista 3D",
       tree: "Mouse, na lista do modelo",
       panels: "Mouse, nos painéis",
+      steps: "Passos de montagem",
+      timeline: "Mouse, na linha do tempo",
     },
     keys: {
       open: "Abrir um modelo",
@@ -227,7 +255,9 @@ export const pt: Strings = {
       tip: "Incliná-la para trás, ou na sua direção",
       move:
         "Mover a seleção um passo de encaixe para a esquerda ou para a direita, como visto na tela. Sem nada selecionado, W A S D deslizam o chão",
-      lift: "Subir ou descer a seleção a altura de uma placa",
+      lift: "Subir ou descer a seleção um passo de altura",
+      step: "Ir para o passo de montagem anterior ou para o próximo",
+      stepEnds: "Ir para o primeiro ou para o último passo",
       help: "Mostrar esta página, ou fechá-la",
     },
     mouse: {
@@ -255,7 +285,13 @@ export const pt: Strings = {
       turnMode: "Mostrar os anéis de giro, ou ocultá-los",
       dragRing: "Arrastar um anel",
       turn: "Girar as peças selecionadas em torno do eixo desse anel",
-      turnSteps: "Girá-las em passos de 15°",
+      turnSteps: "Girá-las em passos",
+      dragHandle: "Arrastar uma seta ou um quadrado",
+      slide: "Mover as peças selecionadas ao longo desse eixo, ou nesse plano",
+      clickStep: "Clicar em um passo",
+      goToStep: "Mostrar o modelo como ele está nesse passo",
+      dragToStep: "Arrastar uma peça para um passo",
+      moveToStep: "Adicioná-la nesse passo",
       treeToggle: "Fechar o grupo, ou abri-lo",
       treeRename: "Renomear o grupo",
       dragTab: "Arrastar uma aba",

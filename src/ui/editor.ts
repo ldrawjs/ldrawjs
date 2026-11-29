@@ -13,6 +13,7 @@ import {
   rotateChanges,
   serializeModel,
   spinChanges,
+  stepOf,
   UNTITLED,
   viewAxes,
   type Axis,
@@ -29,20 +30,24 @@ import {
   wholeGroups,
   withWholeGroups,
 } from "../core";
-import { multiply } from "../core/geometry";
+import { clean, multiply } from "../core/geometry";
 import { groupParts } from "../core/groups";
-import type { CameraPose, ScreenPlace } from "../viewport";
+import type { CameraPose, Landing, ScreenPlace, Turned } from "../viewport";
 import { strings } from "./strings";
 
 /** The steps parts can be made to move and snap by across the floor, in LDU. 20 is one stud. */
 export const SNAP_STEPS = [20, 10, 5, 1] as const;
 export type SnapStep = (typeof SNAP_STEPS)[number];
+/** The steps parts move by up and down, in LDU: a brick, a plate, half a plate, one unit. */
+export const HEIGHT_STEPS = [24, 8, 4, 1] as const;
+export type HeightStep = (typeof HEIGHT_STEPS)[number];
+/** The steps the rings turn by with Shift held, in degrees. */
+export const ANGLE_STEPS = [5, 15, 22.5, 30, 45, 90] as const;
+export type AngleStep = (typeof ANGLE_STEPS)[number];
 
 /** The colour parts are placed in until the user picks another: red. */
 const DEFAULT_COLOR = 4;
 
-/** How far "up" and "down" move a part: the height of a plate. */
-const VERTICAL_STEP = 8;
 
 /** Make the selection exactly these parts, add them to it, or flip each one. */
 export type SelectMode = "replace" | "add" | "toggle";
@@ -66,9 +71,9 @@ export interface ViewInfo {
   /**
    * Shows the part being placed where it would land if let go at a place on
    * the screen (or hides it, for `null`), and says where in the model that
-   * is: null if it would not land.
+   * is and which way round the part would be: null if it would not land.
    */
-  aimPlacement?(place: ScreenPlace | null): Vec3 | null;
+  aimPlacement?(place: ScreenPlace | null): Landing | null;
   /** Settles when the part being placed can be shown: its shape has arrived, or will not. */
   placementReady?(): Promise<void>;
 }
@@ -102,6 +107,24 @@ export interface Editor {
   readonly selection: Accessor<ReadonlySet<string>>;
   /** Parts that are in the model but not shown. */
   readonly hidden: Accessor<ReadonlySet<string>>;
+  /** The building step the model is shown at, and the last step that has a part in it. */
+  readonly step: Accessor<number>;
+  readonly lastStep: Accessor<number>;
+  /** Shows the model at a step: from 1, to one beyond the last. */
+  goToStep(step: number): void;
+  /** Goes so many steps on, or back. */
+  stepBy(by: number): void;
+  /**
+   * Makes a new step before the one being looked at, or after it, and
+   * shows the model at it: what is added next is added there.
+   */
+  insertStep(where: "before" | "after", at?: number): void;
+  /** Takes a step away, the one being looked at if none is named: its parts join the step before. */
+  removeStep(at?: number): void;
+  /** Has the selected parts added a step earlier, or later. */
+  shiftSelection(by: -1 | 1): void;
+  /** Has parts added in another step. */
+  moveToStep(ids: readonly string[], step: number): void;
   readonly partCount: Accessor<number>;
   readonly selectionCount: Accessor<number>;
   readonly canUndo: Accessor<boolean>;
@@ -121,6 +144,12 @@ export interface Editor {
    */
   readonly studSnap: Accessor<boolean>;
   setStudSnap(on: boolean): void;
+  /** The step that parts move by up and down, in LDU: with the keys, and by the arrow that points up. */
+  readonly heightStep: Accessor<HeightStep>;
+  setHeightStep(step: HeightStep): void;
+  /** The step the rings turn the selection by with Shift held, in degrees. */
+  readonly angleStep: Accessor<AngleStep>;
+  setAngleStep(step: AngleStep): void;
   /**
    * The part being dragged out of the catalog, from the moment it is taken
    * until it is let go. While there is one the 3D view shows it where it
@@ -188,7 +217,7 @@ export interface Editor {
   markSaved(name: string): void;
 
   /** Adds the picked part to the model at a position (LDU). */
-  placeAt(position: Vec3): void;
+  placeAt(position: Vec3, rotation?: Matrix3): void;
   /**
    * The part being dragged out of the catalog is now held at a place on the
    * screen, or over nothing (`null`). The 3D view shows it where it would
@@ -234,8 +263,12 @@ export interface Editor {
   selectedGroup(): PartGroup | null;
   /** Gives a group the name typed for it, and stops renaming. */
   renameGroup(group: string, name: string): void;
-  /** Moves the selected parts by an amount (LDU). */
-  moveBy(delta: Vec3): void;
+  /**
+   * Moves the selected parts by an amount (LDU). With `turned`, they are
+   * first turned about a point: what the studs a part was dragged onto did
+   * to it.
+   */
+  moveBy(delta: Vec3, turned?: Turned): void;
   /** Moves the selected parts one snap step, in a direction as seen on screen. */
   nudge(direction: Nudge): void;
   /**
@@ -292,6 +325,8 @@ export function createEditor(document: EditorDocument, library: Library): Editor
   const [exportOpen, setExportOpen] = createSignal(false);
   const [selection, setSelection] = createSignal(document.selection);
   const [hidden, setHidden] = createSignal(document.hidden);
+  const [step, setStep] = createSignal(document.step);
+  const [lastStep, setLastStep] = createSignal(document.lastStep);
   const [catalog, setCatalog] = createSignal<Catalog | null>(null);
   const [partCount, setPartCount] = createSignal(document.parts.length);
   const [selectionCount, setSelectionCount] = createSignal(document.selection.size);
@@ -301,6 +336,8 @@ export function createEditor(document: EditorDocument, library: Library): Editor
   const [modified, setModified] = createSignal(document.isModified);
   const [snapStep, setSnapStep] = createSignal<SnapStep>(20);
   const [studSnap, setStudSnap] = createSignal(true);
+  const [heightStep, setHeightStep] = createSignal<HeightStep>(8);
+  const [angleStep, setAngleStep] = createSignal<AngleStep>(15);
   const [turning, setTurningSignal] = createSignal(false);
   const [pickedPart, setPickedPart] = createSignal<CatalogPart | null>(null);
   const [currentColor, setCurrentColor] = createSignal(DEFAULT_COLOR);
@@ -316,9 +353,10 @@ export function createEditor(document: EditorDocument, library: Library): Editor
     color: DEFAULT_COLOR,
     rotation: IDENTITY_ROTATION as Matrix3,
     step: 20 as SnapStep,
+    heightStep: 8 as HeightStep,
     /** Where the part being dragged out of the catalog is held, and where it would land if let go now. */
     heldAt: null as ScreenPlace | null,
-    landing: null as Vec3 | null,
+    landing: null as Landing | null,
     /** Counts the times a part was taken or put back, to tell one drag from the next of the same part. */
     takes: 0,
     turning: false,
@@ -365,6 +403,8 @@ export function createEditor(document: EditorDocument, library: Library): Editor
     setGroups(document.groups);
     setSelection(document.selection);
     setHidden(document.hidden);
+    setStep(document.step);
+    setLastStep(document.lastStep);
     setPartCount(document.parts.length);
     setSelectionCount(document.selection.size);
     setCanUndo(document.canUndo);
@@ -395,10 +435,18 @@ export function createEditor(document: EditorDocument, library: Library): Editor
     document.updateParts(rotateChanges(selected(), turn, boxOf));
   };
 
-  const moveBy = (delta: Vec3) => document.updateParts(moveChanges(selected(), delta));
-  const placeAt = (position: Vec3) => {
+  const moveBy = (delta: Vec3, turned?: Turned) => {
+    if (!turned) return document.updateParts(moveChanges(selected(), delta));
+    const changes = spinChanges(selected(), turned.rotation, turned.pivot);
+    for (const [id, change] of changes) {
+      const [x, y, z] = change.position ?? turned.pivot;
+      changes.set(id, { ...change, position: [clean(x + delta[0]), clean(y + delta[1]), clean(z + delta[2])] });
+    }
+    document.updateParts(changes);
+  };
+  const placeAt = (position: Vec3, rotation: Matrix3 = now.rotation) => {
     if (!now.picked) return;
-    document.addPart({ part: now.picked.id, color: now.color, position, rotation: now.rotation });
+    document.addPart({ part: now.picked.id, color: now.color, position, rotation });
   };
 
   const selectedWholeGroups = () => wholeGroups(document.parts, document.groups, document.selection);
@@ -460,6 +508,13 @@ export function createEditor(document: EditorDocument, library: Library): Editor
     },
     studSnap,
     setStudSnap: (on) => void setStudSnap(on),
+    heightStep,
+    setHeightStep: (step) => {
+      now.heightStep = step;
+      setHeightStep(step);
+    },
+    angleStep,
+    setAngleStep: (step) => void setAngleStep(step),
     pickedPart,
     pickPart: (part) => {
       now.picked = part;
@@ -535,7 +590,7 @@ export function createEditor(document: EditorDocument, library: Library): Editor
       const letGo = () => {
         // A part may have been taken again, or the drag cancelled, while this one waited.
         if (now.takes !== take) return;
-        if (now.landing) placeAt(now.landing);
+        if (now.landing) placeAt(now.landing.position, now.landing.rotation);
         now.picked = null;
         now.heldAt = null;
         now.landing = null;
@@ -594,8 +649,8 @@ export function createEditor(document: EditorDocument, library: Library): Editor
     },
     moveBy,
     nudge: (direction) => {
-      if (direction === "up") return moveBy([0, -VERTICAL_STEP, 0]);
-      if (direction === "down") return moveBy([0, VERTICAL_STEP, 0]);
+      if (direction === "up") return moveBy([0, -now.heightStep, 0]);
+      if (direction === "down") return moveBy([0, now.heightStep, 0]);
       const { forward, right } = axes();
       const along = direction === "forward" || direction === "back" ? forward : right;
       const sign = direction === "forward" || direction === "right" ? 1 : -1;
@@ -643,6 +698,23 @@ export function createEditor(document: EditorDocument, library: Library): Editor
     setHidden: (ids, hide) => document.setHidden(ids, hide),
     hideSelection: () => document.setHidden([...document.selection], true),
     showAll: () => document.showAll(),
+    step,
+    lastStep,
+    goToStep: (to) => document.setStep(to),
+    stepBy: (by) => document.setStep(document.step + by),
+    insertStep: (where, at = document.step) => {
+      const to = where === "before" ? at : at + 1;
+      document.edit(() => {
+        document.insertStep(to);
+        document.setStep(to);
+      });
+    },
+    removeStep: (at = document.step) => document.removeStep(at),
+    shiftSelection: (by) => {
+      const changes = new Map(selected().map((part) => [part.id, { step: stepOf(part) + by }]));
+      document.updateParts(changes);
+    },
+    moveToStep: (ids, to) => document.updateParts(new Map(ids.map((id) => [id, { step: to }]))),
     undo: () => void document.undo(),
     redo: () => void document.redo(),
     cancel: () => {

@@ -67,7 +67,11 @@ describe("the help page", () => {
       "Bring out the rings that turn it, or put them away",
     );
     expect(rows.find((row) => row.keys.includes("Drag a ring"))?.label).toBe("Turn the selected parts about that ring's axis");
-    expect(rows.find((row) => row.label === "Turn them in steps of 15°")?.keys).toEqual(["Shift + Drag a ring"]);
+    expect(rows.find((row) => row.label === "Turn them in steps")?.keys).toEqual(["Shift + Drag a ring"]);
+    // While it is for moving, the selection has arrows and squares to move it by.
+    expect(rows.find((row) => row.keys.includes("Drag an arrow or a square"))?.label).toBe(
+      "Move the selected parts along that axis, or in that plane",
+    );
     expect(helpSections(true).flatMap((section) => section.rows.flatMap((row) => row.keys))).toContain("⌥ Drag");
   });
 
@@ -79,9 +83,9 @@ describe("the help page", () => {
       ["general", "General"],
     ]);
     const titles = (id: string) => tabs.find((tab) => tab.id === id)!.sections.map((section) => section.title);
-    expect(titles("keyboard")).toEqual(["File", "Edit", "Move and turn"]);
+    expect(titles("keyboard")).toEqual(["File", "Edit", "Move and turn", "Building steps"]);
     expect(titles("mouse")).toEqual(["Mouse, in the 3D view"]);
-    expect(titles("general")).toEqual(["Mouse, in the model list", "Mouse, on the panels", "Help"]);
+    expect(titles("general")).toEqual(["Mouse, in the model list", "Mouse, in the timeline", "Mouse, on the panels", "Help"]);
     // What is said about keys going by their position belongs with the keys.
     expect(tabs.map((tab) => tab.note !== undefined)).toEqual([true, false, false]);
     // Nothing is on two pages, and nothing was left off them.

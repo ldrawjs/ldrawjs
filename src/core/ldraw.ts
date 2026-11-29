@@ -24,7 +24,7 @@
  */
 
 import { add, clean, multiply, rotate } from "./geometry";
-import type { Matrix3, NewPart, PartGroup, PartInstance, Vec3 } from "./model";
+import { stepOf, type Matrix3, type NewPart, type PartGroup, type PartInstance, type Vec3 } from "./model";
 
 /** What opening a file gives. */
 export interface ParsedModel {
@@ -110,6 +110,8 @@ function splitModels(lines: string[]): { name: string | null; lines: string[] }[
 
 const GROUP_BEGIN = /^\s*0\s+!LEOCAD\s+GROUP\s+BEGIN\s+(.+?)\s*$/;
 const GROUP_END = /^\s*0\s+!LEOCAD\s+GROUP\s+END\b/;
+/** The end of a building step. `ROTSTEP` is LPub's, and says how to turn the picture of the step as well. */
+const STEP = /^\s*0\s+(STEP|ROTSTEP)\b/;
 
 /** Reads the text of a model file. `fileName` names it if the file does not name itself. */
 export function parseModel(text: string, fileName: string): ParsedModel {
@@ -130,6 +132,8 @@ export function parseModel(text: string, fileName: string): ParsedModel {
   const open: PartGroup[] = [];
   let mergedSubmodels = 0;
   let droppedLines = 0;
+  /** The building step the line being read is in. The steps of sub-models are not kept: their parts join the step of the reference. */
+  let step = 1;
 
   /** Adds the parts of a sub-model, moved, turned and coloured by the reference to it. */
   const merge = (modelLines: string[], outer: Reference, depth: number): void => {
@@ -165,6 +169,7 @@ export function parseModel(text: string, fileName: string): ParsedModel {
         rotation: reference.rotation,
         // Everything a sub-model brings in belongs to the group its reference is in.
         ...(open.length > 0 ? { group: open.at(-1)!.id } : {}),
+        ...(step > 1 ? { step } : {}),
       },
       trailing: [],
     });
@@ -187,6 +192,9 @@ export function parseModel(text: string, fileName: string): ParsedModel {
       open.push(group);
     } else if (GROUP_END.test(line)) {
       open.pop();
+    } else if (STEP.test(line)) {
+      // What comes after it is added in the next step. The line itself is written again from that.
+      step++;
     } else if (parts.length === 0) {
       preamble.push(line);
     } else {
@@ -261,7 +269,11 @@ export function serializeModel(model: {
       lines.push(`0 !LEOCAD GROUP BEGIN ${group.name}`);
     }
   };
-  for (const part of model.parts) {
+  // A file has the parts of a step together, and the steps in order. Within a step the order is kept.
+  const inSteps = [...model.parts].sort((a, b) => stepOf(a) - stepOf(b));
+  let step = 1;
+  for (const part of inSteps) {
+    for (; step < stepOf(part); step++) lines.push("0 STEP");
     enter(groups.size > 0 ? groupsAround(part) : []);
     const numbers = [...part.position, ...part.rotation].map(formatNumber).join(" ");
     lines.push(`1 ${formatColor(part.color)} ${numbers} ${part.part.replace(/\//g, "\\")}.dat`);

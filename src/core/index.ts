@@ -19,14 +19,29 @@ export {
 } from "./colors";
 export { libraryUrls, loadConfig, parseConfig, type AppConfig, type LibraryUrls } from "./config";
 export {
+  holding,
+  facingTurn,
+  movingStuds,
+  newHold,
+  outOf,
   parseStuds,
   placeStuds,
+  seatDepth,
+  seatedAt,
+  studFace,
   StudField,
-  studMates,
-  studOnFace,
+  studSnap,
   studsFrom,
-  type StudMate,
+  studTurn,
+  turnStuds,
+  type MovingStud,
+  type Owned,
+  type PointXY,
+  type SnapHold,
+  type SnapView,
+  type StudFace,
   type StudPoint,
+  type StudSnap,
 } from "./connectors";
 export {
   EditorDocument,
@@ -48,12 +63,16 @@ export {
 export { parseModel, resolveAliases, serializeModel, type ParsedModel } from "./ldraw";
 export { copiesOf, moveChanges, pivotOf, rotateChanges, spinChanges, viewAxes } from "./edit";
 export {
+  boxCentre,
   anglesOf,
   axisRotation,
   placedBox,
   quarterTurns,
   rotationOf,
+  isRotation,
   relativeBox,
+  rotate,
+  rotationAbout,
   turnedBy,
   unionBoxes,
   type Angles,
@@ -64,6 +83,7 @@ export {
 export {
   IDENTITY_ROTATION,
   ORIGIN,
+  stepOf,
   type Matrix3,
   type NewPart,
   type PartGroup,

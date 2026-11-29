@@ -187,6 +187,25 @@ const table = [
     ],
   },
   {
+    id: "steps",
+    shortcuts: [
+      {
+        id: "step",
+        keys: [
+          { code: "BracketLeft", shift: false, run: ({ editor }) => editor.stepBy(-1) },
+          { code: "BracketRight", shift: false, run: ({ editor }) => editor.stepBy(1) },
+        ],
+      },
+      {
+        id: "stepEnds",
+        keys: [
+          { code: "BracketLeft", shift: true, run: ({ editor }) => editor.goToStep(1) },
+          { code: "BracketRight", shift: true, run: ({ editor }) => editor.goToStep(editor.document.lastStep) },
+        ],
+      },
+    ],
+  },
+  {
     id: "help",
     shortcuts: [
       {
@@ -251,6 +270,8 @@ const KEY_NAMES: Readonly<Record<string, string | { readonly mac: string; readon
   ArrowUp: "↑",
   ArrowDown: "↓",
   Escape: "Esc",
+  BracketLeft: "[",
+  BracketRight: "]",
   PageUp: "Page Up",
   PageDown: "Page Down",
   Delete: { mac: "⌦", other: "Del" },
@@ -335,6 +356,7 @@ export function helpTabs(mac = onMac): HelpTab[] {
             { label: m.select, keys: [m.click] },
             { label: m.selectMore, keys: [shift + m.click] },
             { label: m.move, keys: [m.dragPart] },
+            { label: m.slide, keys: [m.dragHandle] },
             { label: m.turnMode, keys: [m.clickSelected] },
             { label: m.turn, keys: [m.dragRing] },
             { label: m.turnSteps, keys: [shift + m.dragRing] },
@@ -356,6 +378,14 @@ export function helpTabs(mac = onMac): HelpTab[] {
           rows: [
             { label: m.treeToggle, keys: [m.clickGroup] },
             { label: m.treeRename, keys: [m.doubleClickGroup] },
+            { label: m.menu, keys: [m.rightClick] },
+          ],
+        },
+        {
+          title: t.sections.timeline,
+          rows: [
+            { label: m.goToStep, keys: [m.clickStep] },
+            { label: m.moveToStep, keys: [m.dragToStep] },
             { label: m.menu, keys: [m.rightClick] },
           ],
         },

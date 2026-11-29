@@ -5,6 +5,7 @@ import { ColorModeContext } from "../color-mode";
 import { EditorContext } from "../editor";
 import { GridContext } from "../grid";
 import { MenuContext, selectionMenu } from "../menu";
+import { StepButtons } from "../components/StepButtons";
 import { strings } from "../strings";
 
 /**
@@ -47,6 +48,10 @@ export const ViewportPanel: Component = () => {
   createEffect(
     () => ({ view: viewport(), on: editor.studSnap() }),
     ({ view, on }) => view?.setStudSnap(on),
+  );
+  createEffect(
+    () => ({ view: viewport(), height: editor.heightStep(), angle: editor.angleStep() }),
+    ({ view, height, angle }) => view?.setSteps(height, angle),
   );
   createEffect(
     () => ({ view: viewport(), on: editor.turning() }),
@@ -124,6 +129,12 @@ export const ViewportPanel: Component = () => {
   return (
     <main class="viewport" aria-label={strings.viewport.label}>
       <canvas ref={(element) => (canvas = element)} />
+      {/* Over the 3D view, where the model being stepped through is. With one step there is nowhere to go, and it is in the way. */}
+      <Show when={state() === "ready" && (editor.lastStep() > 1 || editor.step() > 1)}>
+        <div class="viewport-steps">
+          <StepButtons />
+        </div>
+      </Show>
       <Show when={state() !== "ready"}>
         <p class="viewport-placeholder">
           {state() === "failed" ? strings.viewport.failed : strings.viewport.starting}

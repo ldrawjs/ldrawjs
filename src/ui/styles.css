@@ -1542,6 +1542,58 @@ button.swatch.selected {
   pointer-events: none;
 }
 
+/* The buttons that go between building steps: in the timeline's header, and over the 3D view. */
+.step-buttons {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.step-buttons .icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.step-number {
+  min-width: 76px;
+  padding: 0 4px;
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.viewport-steps {
+  position: absolute;
+  inset-block-end: 10px;
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.viewport-steps .step-buttons {
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  pointer-events: auto;
+}
+/* A step in the timeline: the one the model is shown at, and the one a part is being dragged onto. */
+.step-row {
+  cursor: pointer;
+}
+.step-row.current {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.step-row.current .tree-name {
+  font-weight: 600;
+}
+.step-row.over {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.tree-row[draggable="true"] {
+  cursor: grab;
+}
+
 .viewport-placeholder {
   position: absolute;
   inset: 0;

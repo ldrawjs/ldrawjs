@@ -78,6 +78,32 @@ export const it: Strings = {
     },
     unit: "LDU",
     toStuds: "Aggancia agli stud",
+    height: {
+      title: "Passo in altezza",
+      steps: {
+        24: "1 mattoncino",
+        8: "1 piastra",
+        4: "1/2 piastra",
+        1: "Fine",
+      },
+    },
+    angle: "Passo di rotazione",
+  },
+
+  timeline: {
+    title: "Sequenza",
+    step: "Passo",
+    menu: "Passi",
+    first: "Primo passo",
+    previous: "Passo precedente",
+    next: "Passo successivo",
+    last: "Ultimo passo",
+    insertBefore: "Inserisci passo prima",
+    insertAfter: "Inserisci passo dopo",
+    remove: "Rimuovi passo",
+    earlier: "Mostra prima",
+    later: "Mostra dopo",
+    moveHere: "Sposta qui la selezione",
   },
 
   docks: {
@@ -206,6 +232,8 @@ export const it: Strings = {
       mouse: "Mouse, nella vista 3D",
       tree: "Mouse, nell'elenco del modello",
       panels: "Mouse, sui pannelli",
+      steps: "Passi di costruzione",
+      timeline: "Mouse, nella sequenza",
     },
     keys: {
       open: "Apri un modello",
@@ -224,7 +252,9 @@ export const it: Strings = {
       tip: "Inclinala all'indietro, o verso di te",
       move:
         "Sposta la selezione di un passo di aggancio a sinistra o a destra, come appare sullo schermo. Senza selezione, W A S D fanno scorrere il pavimento",
-      lift: "Sposta la selezione in alto o in basso dell'altezza di una piastra",
+      lift: "Sposta la selezione in alto o in basso di un passo in altezza",
+      step: "Vai al passo di costruzione precedente o successivo",
+      stepEnds: "Vai al primo o all'ultimo passo",
       help: "Mostra questa pagina, o chiudila",
     },
     mouse: {
@@ -252,7 +282,13 @@ export const it: Strings = {
       turnMode: "Mostra gli anelli per ruotarla, o nascondili",
       dragRing: "Trascina un anello",
       turn: "Ruota le parti selezionate attorno all'asse di quell'anello",
-      turnSteps: "Ruotale a passi di 15°",
+      turnSteps: "Ruotale a passi",
+      dragHandle: "Trascina una freccia o un quadrato",
+      slide: "Sposta le parti selezionate lungo quell'asse, o in quel piano",
+      clickStep: "Clic su un passo",
+      goToStep: "Mostra il modello com'è in quel passo",
+      dragToStep: "Trascina una parte su un passo",
+      moveToStep: "Aggiungila invece in quel passo",
       treeToggle: "Chiudi il gruppo, o aprilo",
       treeRename: "Rinomina il gruppo",
       dragTab: "Trascina una scheda",

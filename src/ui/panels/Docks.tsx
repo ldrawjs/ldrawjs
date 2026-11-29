@@ -1,7 +1,15 @@
 import { Dynamic } from "@solidjs/web";
 import { createMemo, For, Show, useContext, type Component } from "solid-js";
 
-import { CloseIcon, ColorsIcon, DisclosureIcon, ModelIcon, PartsIcon, PropertiesIcon } from "../components/icons";
+import {
+  CloseIcon,
+  ColorsIcon,
+  DisclosureIcon,
+  ModelIcon,
+  PartsIcon,
+  PropertiesIcon,
+  TimelineIcon,
+} from "../components/icons";
 import { dropTargetAt, trackPointer } from "../dock-drag";
 import type { DockArea, PanelId, Side } from "../docks";
 import { strings } from "../strings";
@@ -12,12 +20,14 @@ import { ColorsPanel } from "./ColorsPanel";
 import { ModelPanel } from "./ModelPanel";
 import { PartsPanel } from "./PartsPanel";
 import { PropertiesPanel } from "./PropertiesPanel";
+import { TimelinePanel } from "./TimelinePanel";
 
 /** Every kind of panel there is: its picture, and what it shows. */
 const PANEL_VIEWS: Readonly<Record<PanelId, { icon: Component; view: Component }>> = {
   parts: { icon: PartsIcon, view: PartsPanel },
   colors: { icon: ColorsIcon, view: ColorsPanel },
   model: { icon: ModelIcon, view: ModelPanel },
+  timeline: { icon: TimelineIcon, view: TimelinePanel },
   properties: { icon: PropertiesIcon, view: PropertiesPanel },
 };
 

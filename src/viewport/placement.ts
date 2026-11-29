@@ -46,6 +46,16 @@ export function snapToGrid(cursor: PointXZ, box: Box, step: number, grab: PointX
 }
 
 /**
+ * The origin of a part that is being moved from where it was: where it is
+ * held, with the distance it has come rounded to the step. It is the
+ * distance that is rounded and not the place, so that a part which was put
+ * off the grid on purpose stays as far off it wherever it is taken.
+ */
+export function snapFrom(start: PointXZ, held: PointXZ, step: number): PointXZ {
+  return { x: start.x + snap(held.x - start.x, step) + 0, z: start.z + snap(held.z - start.z, step) + 0 };
+}
+
+/**
  * The origin that puts the part under the cursor exactly, with nothing
  * snapped: where it is held, before anything pulls at it.
  */

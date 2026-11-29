@@ -194,7 +194,7 @@ describe("a stored layout", () => {
       left: {
         width: 20,
         areas: [
-          { id: "a1", tabs: ["parts", "timeline", "parts"], active: "timeline", size: -4 },
+          { id: "a1", tabs: ["parts", "outliner", "parts"], active: "outliner", size: -4 },
           { id: "a1", tabs: ["model"], active: "model", size: 1 },
           { id: "a2", tabs: [], active: "colors", size: 1 },
         ],
@@ -206,6 +206,7 @@ describe("a stored layout", () => {
     expect(layout.left.width).toBe(MIN_DOCK_WIDTH);
     expect(layout.left.areas[0]!.size).toBe(1);
     expect(layout.right.width).toBe(300);
-    expect(layout.home).toEqual({ parts: "right", colors: "right", model: "right", properties: "right" });
+    // A panel the stored layout knew nothing of has the side it has to begin with.
+    expect(layout.home).toEqual({ parts: "right", colors: "right", model: "right", timeline: "right", properties: "right" });
   });
 });

@@ -108,7 +108,9 @@ export const ExportPage: Component<{ onClose: () => void }> = (props) => {
 
   // What the page was opened on. The editor cannot be reached while it is up, so this does not change.
   const model = editor.document;
-  const selected = [...model.selection].some((id) => !model.hidden.has(id));
+  /** What is not in the picture: the parts that are hidden, and those of steps the model has not come to. */
+  const unseen = new Set(model.parts.filter((part) => !model.isVisible(part)).map((part) => part.id));
+  const selected = [...model.selection].some((id) => !unseen.has(id));
   const startingCamera = editor.viewCamera();
 
   const take = (next: ExportSettings) => {
@@ -143,7 +145,7 @@ export const ExportPage: Component<{ onClose: () => void }> = (props) => {
     () => ({ shown: view(), selectionOnly: settings().selectionOnly }),
     ({ shown, selectionOnly }) => {
       if (!shown) return;
-      const parts = exportedParts(model.parts, model.selection, model.hidden, selectionOnly);
+      const parts = exportedParts(model.parts, model.selection, unseen, selectionOnly);
       void shown.setParts(parts).then(({ missing }) => {
         if (missing > 0) editor.setMessage(`${strings.files.failed}: ${missing} ${strings.files.partsUnknown}`);
         // The same side of the model that the editor shows, with all of it in the picture.

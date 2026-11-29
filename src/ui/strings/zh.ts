@@ -81,6 +81,32 @@ export const zh: Strings = {
     },
     unit: "LDU",
     toStuds: "吸附到凸点",
+    height: {
+      title: "高度步长",
+      steps: {
+        24: "1 块砖",
+        8: "1 块薄板",
+        4: "1/2 块薄板",
+        1: "精细",
+      },
+    },
+    angle: "旋转步长",
+  },
+
+  timeline: {
+    title: "时间线",
+    step: "步骤",
+    menu: "步骤",
+    first: "第一步",
+    previous: "上一步",
+    next: "下一步",
+    last: "最后一步",
+    insertBefore: "在前面插入步骤",
+    insertAfter: "在后面插入步骤",
+    remove: "删除步骤",
+    earlier: "提前显示",
+    later: "推后显示",
+    moveHere: "将所选内容移到这里",
   },
 
   docks: {
@@ -207,6 +233,8 @@ export const zh: Strings = {
       mouse: "鼠标：在 3D 视图中",
       tree: "鼠标：在模型列表中",
       panels: "鼠标：在面板上",
+      steps: "搭建步骤",
+      timeline: "鼠标，在时间线中",
     },
     keys: {
       open: "打开模型",
@@ -225,7 +253,9 @@ export const zh: Strings = {
       tip: "向远离你或朝向你的方向翻转",
       move:
         "将所选内容按屏幕上的方向向左或向右移动一个吸附步长。未选择任何内容时，W A S D 平移地面",
-      lift: "将所选内容上移或下移一块薄板的高度",
+      lift: "将所选内容上移或下移一个高度步长",
+      step: "转到上一个或下一个搭建步骤",
+      stepEnds: "转到第一步或最后一步",
       help: "显示或关闭此页面",
     },
     mouse: {
@@ -253,7 +283,13 @@ export const zh: Strings = {
       turnMode: "显示旋转圆环，或将其隐藏",
       dragRing: "拖动圆环",
       turn: "绕该圆环的轴旋转所选零件",
-      turnSteps: "以 15° 为步长旋转",
+      turnSteps: "按步长旋转",
+      dragHandle: "拖动箭头或方块",
+      slide: "沿该轴或在该平面内移动所选零件",
+      clickStep: "单击步骤",
+      goToStep: "显示该步骤时的模型",
+      dragToStep: "将零件拖到某个步骤上",
+      moveToStep: "改为在该步骤中添加",
       treeToggle: "关闭或打开该组",
       treeRename: "重命名该组",
       dragTab: "拖动标签页",

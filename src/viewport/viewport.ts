@@ -22,25 +22,44 @@ import {
 
 import {
   axisRotation,
+  boxCentre,
+  facingTurn,
+  holding,
+  IDENTITY_ROTATION,
+  isRotation,
+  movingStuds,
+  newHold,
   ORIGIN,
+  outOf,
   parseStuds,
   pivotOf,
   placedBox,
   placeStuds,
   relativeBox,
+  rotate,
+  seatDepth,
   spinChanges,
+  studFace,
   StudField,
-  studMates,
-  studOnFace,
+  studSnap,
   studsFrom,
+  studTurn,
+  turnedBy,
+  turnStuds,
   unionBoxes,
   type Axis,
   type Box,
   type EditorDocument,
   type Library,
   type Matrix3,
+  type MovingStud,
+  type Owned,
   type PartInstance,
+  type PointXY,
   type PointXZ,
+  type SnapHold,
+  type SnapView,
+  type StudFace,
   type StudPoint,
   type Vec3,
 } from "../core";
@@ -49,8 +68,10 @@ import type { CameraPose } from "./export-view";
 import { fromScenePosition, LDU, STUD, toSceneMatrix, toScenePosition } from "./ldraw-space";
 import { MaterialLibrary, type Look } from "./materials";
 import { PartCache, type PartPrimitive, type PartTemplate } from "./part-cache";
-import { besideFace, floorUnder, freeOrigin, restingY, snapToGrid, standingY, supportPoints } from "./placement";
+import { besideFace, floorUnder, freeOrigin, restingY, snapFrom, snapToGrid, standingY, supportPoints } from "./placement";
+import { MoveHandles, type MoveHandle } from "./move-handles";
 import { RotationRings, type RingGrab } from "./rotation-rings";
+import { alongLine, inMoveSteps, onPlane } from "./sliding";
 import { inSteps, TURN_STEP, turnOfDrag } from "./turning";
 
 /** A part the user is about to place: it follows the cursor until dropped. */
@@ -96,14 +117,30 @@ export interface ViewportOptions {
    * told of dragged rectangles only.
    */
   readonly onClick?: (partId: string | null, mode: SelectMode) => void;
-  /** The user dragged the selected parts by this much (LDU). */
-  readonly onMove?: (delta: Vec3) => void;
+  /**
+   * The user dragged the selected parts by this much (LDU). If the studs
+   * they were put on turned them as well, `turned` says how: about a point,
+   * before the move.
+   */
+  readonly onMove?: (delta: Vec3, turned?: Turned) => void;
   /** The user turned the selected parts by a ring: so many degrees about an axis of the model. */
   readonly onRotate?: (axis: Axis, degrees: number) => void;
   /** A ring is being dragged, and the parts are shown turned this far; nothing has been changed yet. */
   readonly onTurning?: (axis: Axis, degrees: number) => void;
   /** The user clicked the right button without dragging: asking for a menu. */
   readonly onMenu?: (request: MenuRequest) => void;
+}
+
+/** A turn of parts about a point of the model (LDU). */
+export interface Turned {
+  readonly rotation: Matrix3;
+  readonly pivot: Vec3;
+}
+
+/** Where a part being placed would land, and which way round. */
+export interface Landing {
+  readonly position: Vec3;
+  readonly rotation: Matrix3;
 }
 
 /** Where a menu was asked for. */
@@ -138,9 +175,38 @@ interface Placement {
   /** The box around the part as it will be placed; known once its file has loaded. */
   box: Box | null;
   /** Its studs and stud holes, turned the way it will be placed; none until they are known. */
-  studs: readonly StudPoint[];
-  /** Where a click would drop the part; null while the cursor is off the model. */
-  position: Vec3 | null;
+  studs: readonly MovingStud[];
+  /** The stud it is being held on, from one move of the cursor to the next. */
+  readonly hold: SnapHold;
+  /** Where letting go would drop the part, and which way round; null while the cursor is off the model. */
+  landing: Landing | null;
+}
+
+/** Where what is being carried would come down. */
+interface Drop {
+  /** Its origin. */
+  readonly position: Vec3;
+  /** How the studs it comes down on turn it about that origin, if they do. */
+  readonly turn: Matrix3 | null;
+}
+
+/** What is being carried about: a part out of the catalog, or the selection. */
+interface Carried {
+  /** The box around it, relative to the origin it is moved by. */
+  readonly box: Box;
+  /** Its studs and stud holes, relative to that origin. */
+  readonly studs: readonly MovingStud[];
+  /** The point of it that is kept under the cursor, relative to that origin. */
+  readonly grab: Vec3;
+  /** Everything it can land on. */
+  readonly surfaces: Mesh[];
+  /** The parts that are going with it. */
+  readonly moving?: ReadonlySet<string>;
+  readonly hold: SnapHold;
+  /** Where its origin was when it was taken: on the grid it moves by whole steps from there. */
+  readonly start?: Vec3;
+  /** It takes the way round of the part it is held over: a part out of the catalog does. */
+  readonly adopt?: boolean;
 }
 
 /** What the left button is in the middle of doing. */
@@ -170,12 +236,27 @@ type Gesture =
       readonly start: Vec3;
       /** The box around everything being dragged, relative to `start`. */
       readonly box: Box;
-      /** The point of that box under the cursor, relative to `start`. */
-      readonly grab: PointXZ;
+      /** The point that was taken hold of, relative to `start`: it stays under the cursor. */
+      readonly grab: Vec3;
       /** Everything a dragged part can land on: all surfaces but its own. */
       readonly surfaces: Mesh[];
       /** The studs and stud holes of everything being dragged, relative to `start`. */
-      readonly studs: readonly StudPoint[];
+      readonly studs: readonly MovingStud[];
+      /** The stud the parts are being held on, from one move of the cursor to the next. */
+      readonly hold: SnapHold;
+      delta: Vec3;
+      /** How the studs the parts are on have turned them, about where `start` now is. */
+      turn: Matrix3 | null;
+    }
+  | {
+      /** An arrow or a square was taken hold of: the selection moves along its axis, or in its plane. */
+      readonly kind: "slide";
+      readonly handle: MoveHandle;
+      readonly ids: ReadonlySet<string>;
+      /** Where the handles were when one was taken (LDU). */
+      readonly pivot: Vec3;
+      /** Where on the arrow, or on the plane of the square, the cursor was then. */
+      readonly from: number | Vec3;
       delta: Vec3;
     }
   | {
@@ -196,18 +277,8 @@ type Gesture =
  * build larger with it; a smaller one, or none, leaves this much.
  */
 const BUILD_AREA = 64 * 20;
-/**
- * A part is pulled onto studs no further than this from where it is held,
- * along X and along Z (LDU): half the way from one stud to the next, so
- * that over a studded surface there is always one within reach.
- */
-const STUD_REACH = 10;
-/**
- * A stud, for telling its side from the side of a part (LDU): how far its
- * surface is from its middle, how high it stands, and how much is allowed
- * for a point that was found by a ray and is not exactly on it.
- */
-const STUD_SIZE = { radius: 6.5, height: 4, slack: 0.5 };
+/** A swivel on a stud may take the point a part is held by this far from the cursor, in LDU, and no further. */
+const SWIVEL_REACH = 20;
 /** How far the lines of a grid in a colour of the user's are taken towards the background. */
 const GRID_FADE = 0.4;
 /** Where the camera sits relative to what it looks at: in front, to the right, above. */
@@ -220,6 +291,26 @@ const DOWN = new Vector3(0, -1, 0);
 
 function round(value: number): number {
   return Math.round(value * 1000) / 1000 + 0;
+}
+
+const plus = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const times = (v: Vec3, by: number): Vec3 => [v[0] * by, v[1] * by, v[2] * by];
+const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const rounded = (v: Vec3): Vec3 => [round(v[0]), round(v[1]), round(v[2])];
+
+/** How far a box reaches from its origin against a direction: what has to be between that origin and a face it rests on. */
+function reachAgainst(box: Box, out: Vec3): number {
+  let reach = -Infinity;
+  for (let corner = 0; corner < 8; corner++) {
+    const at: Vec3 = [
+      corner & 1 ? box.max[0] : box.min[0],
+      corner & 2 ? box.max[1] : box.min[1],
+      corner & 4 ? box.max[2] : box.min[2],
+    ];
+    reach = Math.max(reach, -dot(at, out));
+  }
+  return reach;
 }
 
 /** A part's box in LDraw terms: LDU, with -Y up, so the top is `min[1]`. */
@@ -264,7 +355,7 @@ export class Viewport {
   readonly #onError: (message: string) => void;
   readonly #onSelect: (ids: readonly string[], mode: SelectMode) => void;
   readonly #onClick: (partId: string | null, mode: SelectMode) => void;
-  readonly #onMove: (delta: Vec3) => void;
+  readonly #onMove: (delta: Vec3, turned?: Turned) => void;
   readonly #onRotate: (axis: Axis, degrees: number) => void;
   readonly #onTurning: (axis: Axis, degrees: number) => void;
   readonly #onMenu: (request: MenuRequest) => void;
@@ -312,7 +403,11 @@ export class Viewport {
   #turning = false;
   /** The rings the selection is turned by; shown while it is for turning and nothing is being placed. */
   readonly #rings = new RotationRings();
+  /** The arrows and squares the selection is moved by; shown while it is for moving. */
+  readonly #handles = new MoveHandles();
   #snapStep = 20;
+  #heightStep = 8;
+  #turnStep = TURN_STEP;
   #studSnap = true;
   readonly #fetchConnectors: (id: string) => Promise<unknown>;
   /** The studs and stud holes of each kind of part whose list has arrived, relative to the part. */
@@ -350,7 +445,7 @@ export class Viewport {
     const fill = new DirectionalLight(0xffffff, 0.7);
     fill.position.set(0.8, 0.3, -0.5);
     this.#scene.add(key, fill);
-    this.#scene.add(this.#rings.group);
+    this.#scene.add(this.#rings.group, this.#handles.group);
 
     // Decides, before the camera controls see the press, whether this one is theirs.
     this.#canvas.addEventListener("pointerdown", this.#routePress, { capture: true });
@@ -419,7 +514,14 @@ export class Viewport {
     ghost.matrixAutoUpdate = false;
     ghost.visible = false;
     this.#scene.add(ghost);
-    const placement: Placement = { request, ghost, box: null, studs: this.#studsOf(request), position: null };
+    const placement: Placement = {
+      request,
+      ghost,
+      box: null,
+      studs: this.#studsOf(request),
+      hold: newHold(),
+      landing: null,
+    };
     this.#placement = placement;
     this.#placeRings();
     this.#wantStuds(request.part);
@@ -458,10 +560,11 @@ export class Viewport {
   /**
    * Holds the part being placed at a place on the screen, or nowhere
    * (`null`): its see-through copy is shown where it would land. Returns
-   * that place in the model (LDU), or null if the part would not land: the
-   * cursor is off the 3D view, or off the floor, or nothing is being placed.
+   * that place in the model (LDU) and the way round the part would be there,
+   * or null if the part would not land: the cursor is off the 3D view, or
+   * off the floor, or nothing is being placed.
    */
-  aimPlacement(place: ScreenPlace | null): Vec3 | null {
+  aimPlacement(place: ScreenPlace | null): Landing | null {
     const bounds = this.#canvas.getBoundingClientRect();
     const over =
       place !== null &&
@@ -474,11 +577,11 @@ export class Viewport {
     if (!placement) return null;
     if (this.#lastPointer) this.#showPlacement(this.#lastPointer);
     else {
-      placement.position = null;
+      placement.landing = null;
       placement.ghost.visible = false;
       this.#requestRender();
     }
-    return placement.position;
+    return placement.landing;
   }
 
   /** The horizontal distance, in LDU, that parts snap to. */
@@ -498,6 +601,15 @@ export class Viewport {
   }
 
   /**
+   * The step that parts move by up and down when they are moved by a
+   * handle, in LDU, and the step the rings turn by with Shift held, in degrees.
+   */
+  setSteps(height: number, angle: number): void {
+    this.#heightStep = height;
+    this.#turnStep = angle;
+  }
+
+  /**
    * Whether a part held over the studs of another is pulled onto them. Where
    * no studs meet, and when this is off, parts go by the snap step.
    */
@@ -506,8 +618,9 @@ export class Viewport {
   }
 
   /** The studs of a part about to be placed, turned the way it will be; none if its list is not here. */
-  #studsOf(request: PlacementRequest): StudPoint[] {
-    return placeStuds(this.#studs.get(request.part) ?? [], ORIGIN, request.rotation);
+  #studsOf(request: PlacementRequest): MovingStud[] {
+    const turned = placeStuds(this.#studs.get(request.part) ?? [], ORIGIN, request.rotation);
+    return movingStuds(turned.map((point) => ({ owner: "", point })));
   }
 
   /**
@@ -610,6 +723,7 @@ export class Viewport {
     this.#canvas.style.cursor = "";
     this.#controls.dispose();
     this.#rings.dispose();
+    this.#handles.dispose();
     this.#grid?.dispose();
     this.#parts.dispose();
     this.#materials.dispose();
@@ -658,7 +772,7 @@ export class Viewport {
         placed.selected = selected;
         this.#restyle(placed);
       }
-      const visible = !this.#document.hidden.has(placed.instance.id);
+      const visible = this.#document.isVisible(placed.instance);
       if (placed.group.visible !== visible) {
         placed.group.visible = visible;
         // A hidden part cannot be clicked, landed on or dragged a rectangle over.
@@ -680,10 +794,17 @@ export class Viewport {
     const selected = this.#selected();
     // Rings around nothing that can be seen would be handles on thin air.
     const shown =
-      this.#turning && !this.#placement && selected.some((part) => !this.#document.hidden.has(part.id));
+      this.#turning && !this.#placement && selected.some((part) => this.#document.isVisible(part));
     this.#rings.setPivot(shown ? pivotOf(selected, (part) => this.#boxes.get(part) ?? null) : null);
-    // The cursor may have been over a ring that is no longer there to take.
-    if (!shown && !this.#placement) this.#canvas.style.cursor = "";
+    // One or the other: a selection that is not for turning is for moving, and has the arrows.
+    const moved =
+      !this.#turning &&
+      !this.#placement &&
+      this.#gesture?.kind !== "move" &&
+      selected.some((part) => this.#document.isVisible(part));
+    this.#handles.setPivot(moved ? pivotOf(selected, (part) => this.#boxes.get(part) ?? null) : null);
+    // The cursor may have been over a handle that is no longer there to take.
+    if (!shown && !moved && !this.#placement) this.#canvas.style.cursor = "";
     this.#requestRender();
   }
 
@@ -847,6 +968,7 @@ export class Viewport {
         this.#requestRender();
         return;
       }
+      if (this.#beginSlide(event)) return;
       this.#aim(event);
       const hit = this.#raycaster.intersectObjects(this.#surfaces(), false)[0];
       if (hit) {
@@ -865,6 +987,7 @@ export class Viewport {
       return;
     }
     if (gesture.kind === "rotate") return this.#dragRotate(gesture, event);
+    if (gesture.kind === "slide") return this.#dragSlide(gesture, event);
     if (gesture.kind === "press") {
       const moved = Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y);
       if (moved <= CLICK_SLOP || this.#placement || event.pointerType === "touch") return;
@@ -900,6 +1023,10 @@ export class Viewport {
       this.#canvas.style.cursor = "";
       this.#hoverRings(event);
       if (gesture.degrees !== 0) this.#onRotate(gesture.grab.axis, gesture.degrees);
+    } else if (gesture.kind === "slide") {
+      this.#endSlide(gesture);
+      this.#hoverRings(event);
+      if (gesture.delta.some((value) => value !== 0)) this.#onMove(gesture.delta);
     } else {
       const moved = gesture.delta.some((value) => value !== 0);
       // The document puts the parts in their new place; until then, and if
@@ -909,7 +1036,11 @@ export class Viewport {
         if (placed) this.#place(placed);
       }
       this.#pickables = null;
-      if (moved) this.#onMove(gesture.delta);
+      // The arrows were put away while the parts were dragged about.
+      this.#placeRings();
+      if (moved || gesture.turn) {
+        this.#onMove(gesture.delta, gesture.turn ? { rotation: gesture.turn, pivot: gesture.start } : undefined);
+      }
       this.#requestRender();
     }
   };
@@ -943,14 +1074,93 @@ export class Viewport {
       this.#rings.highlight(null);
       this.#canvas.style.cursor = "";
     }
+    if (gesture?.kind === "slide") this.#endSlide(gesture);
     if (gesture?.kind === "move") {
       for (const id of gesture.ids) {
         const placed = this.#placed.get(id);
         if (placed) this.#place(placed);
       }
+      this.#placeRings();
       this.#requestRender();
     }
   };
+
+  /** The arrow or square under the cursor, if the handles are there and one is. */
+  #handleAt(event: PointerEvent): MoveHandle | null {
+    const rect = this.#canvas.getBoundingClientRect();
+    this.#camera.updateMatrixWorld();
+    this.#handles.fit(this.#camera, rect.height);
+    return this.#handles.pick(this.#camera, rect.width, rect.height, {
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
+    });
+  }
+
+  /** The line of sight through the cursor, in the model's terms: where it starts and the way it runs. */
+  #sight(event: ScreenPlace): { eye: Vec3; sight: Vec3 } {
+    this.#aim(event);
+    const { origin, direction } = this.#raycaster.ray;
+    return { eye: fromScenePosition(origin.x, origin.y, origin.z), sight: [direction.x, -direction.y, -direction.z] };
+  }
+
+  /** Where the cursor is on a handle: how far along an arrow, or where on the plane of a square. */
+  #onHandle(handle: MoveHandle, pivot: Vec3, event: ScreenPlace): number | Vec3 | null {
+    const { eye, sight } = this.#sight(event);
+    const axis: Vec3 = [handle.axis === "x" ? 1 : 0, handle.axis === "y" ? 1 : 0, handle.axis === "z" ? 1 : 0];
+    return handle.kind === "axis" ? alongLine(eye, sight, pivot, axis) : onPlane(eye, sight, pivot, axis);
+  }
+
+  /** Takes hold of the arrow or square under the cursor, if there is one. */
+  #beginSlide(event: PointerEvent): boolean {
+    const handle = this.#handleAt(event);
+    const selected = this.#selected();
+    const pivot = handle && pivotOf(selected, (part) => this.#boxes.get(part) ?? null);
+    const from = handle && pivot ? this.#onHandle(handle, pivot, event) : null;
+    if (!handle || !pivot || from === null) return false;
+    this.#gesture = { kind: "slide", handle, ids: new Set(selected.map((part) => part.id)), pivot, from, delta: ORIGIN };
+    this.#handles.highlight(handle);
+    this.#canvas.style.cursor = "grabbing";
+    this.#requestRender();
+    return true;
+  }
+
+  /**
+   * Shows the selection moved as far as the handle has been dragged: along
+   * the arrow's axis, or in the square's plane, by whole steps of the grid
+   * across the floor and of the height step up and down. Studs have no
+   * pull here: a handle is for saying exactly where.
+   */
+  #dragSlide(gesture: Extract<Gesture, { kind: "slide" }>, event: PointerEvent): void {
+    const now = this.#onHandle(gesture.handle, gesture.pivot, event);
+    if (now === null) return;
+    let moved: Vec3;
+    if (typeof now === "number") {
+      const far = now - (gesture.from as number);
+      const { axis } = gesture.handle;
+      moved = [axis === "x" ? far : 0, axis === "y" ? far : 0, axis === "z" ? far : 0];
+    } else moved = minus(now, gesture.from as Vec3);
+    const delta = inMoveSteps(moved, this.#snapStep, this.#heightStep);
+    if (delta.every((value, index) => value === gesture.delta[index])) return;
+    gesture.delta = delta;
+    for (const id of gesture.ids) {
+      const placed = this.#placed.get(id);
+      if (placed) this.#place(placed, delta);
+    }
+    this.#handles.setPivot(plus(gesture.pivot, delta));
+    this.#requestRender();
+  }
+
+  /** Puts the scene back as the document has it after a handle was let go of, or the drag given up. */
+  #endSlide(gesture: Extract<Gesture, { kind: "slide" }>): void {
+    for (const id of gesture.ids) {
+      const placed = this.#placed.get(id);
+      if (placed) this.#place(placed);
+    }
+    this.#handles.highlight(null);
+    this.#handles.setPivot(gesture.pivot);
+    this.#canvas.style.cursor = "";
+    this.#requestRender();
+  }
 
   /** The ring under the cursor, if the rings are there and one is within reach. */
   #ringAt(event: PointerEvent): RingGrab | null {
@@ -966,9 +1176,13 @@ export class Viewport {
   /** Lights up the ring the cursor is over, and shows by the cursor that it can be taken. */
   #hoverRings(event: PointerEvent): void {
     if (this.#placement) return;
-    const axis = event.pointerType === "touch" ? null : (this.#ringAt(event)?.axis ?? null);
-    if (this.#rings.highlight(axis)) {
-      this.#canvas.style.cursor = axis ? "grab" : "";
+    const mouse = event.pointerType !== "touch";
+    const axis = mouse ? (this.#ringAt(event)?.axis ?? null) : null;
+    const handle = mouse && !axis ? this.#handleAt(event) : null;
+    // Both are asked, so that neither is left lit when the cursor goes from one to nothing.
+    const ring = this.#rings.highlight(axis);
+    if (this.#handles.highlight(handle) || ring) {
+      this.#canvas.style.cursor = axis || handle ? "grab" : "";
       this.#requestRender();
     }
   }
@@ -980,7 +1194,7 @@ export class Viewport {
   #dragRotate(gesture: Extract<Gesture, { kind: "rotate" }>, event: PointerEvent): void {
     const drag = { x: event.clientX - gesture.x, y: event.clientY - gesture.y };
     const angle = turnOfDrag(drag, gesture.grab.along, gesture.grab.pixelsPerRadian);
-    const degrees = inSteps(angle, event.shiftKey ? TURN_STEP : 1);
+    const degrees = inSteps(angle, event.shiftKey ? this.#turnStep : 1);
     if (degrees === gesture.degrees) return;
     gesture.degrees = degrees;
     this.#showTurned(gesture, degrees);
@@ -1023,36 +1237,47 @@ export class Viewport {
     if (!around) return;
 
     const start = held.instance.position;
-    const studs: StudPoint[] = [];
+    // The arrows would stay where the parts were: they are put away until the parts are let go.
+    this.#handles.setPivot(null);
+    const studs: Owned[] = [];
     for (const id of ids) {
       const instance = this.#placed.get(id)?.instance;
       const own = instance && this.#studs.get(instance.part);
-      if (instance && own) studs.push(...placeStuds(own, instance.position, instance.rotation));
+      if (!instance || !own) continue;
+      const placed = studsFrom(placeStuds(own, instance.position, instance.rotation), start);
+      for (const stud of placed) studs.push({ owner: id, point: stud });
     }
     this.#gesture = {
       kind: "move",
       ids,
       start,
       box: relativeBox(around, start),
-      grab: { x: point[0] - start[0], z: point[2] - start[2] },
+      grab: minus(point, start),
       surfaces: this.#surfaces().filter((surface) => !ids.has(surface.userData.partId as string)),
-      studs: studsFrom(studs, start),
+      studs: movingStuds(studs),
+      hold: newHold(),
       delta: ORIGIN,
+      turn: null,
     };
   }
 
   /** Previews the dragged parts where they would land. */
   #dragMove(gesture: Extract<Gesture, { kind: "move" }>, event: PointerEvent): void {
-    const target = this.#dropPosition(event, gesture.box, gesture.surfaces, gesture.studs, gesture.grab, gesture.ids);
-    if (!target) return;
-    gesture.delta = [
-      round(target[0] - gesture.start[0]),
-      round(target[1] - gesture.start[1]),
-      round(target[2] - gesture.start[2]),
-    ];
+    const drop = this.#drop(event, { ...gesture, moving: gesture.ids });
+    if (!drop) return;
+    gesture.delta = rounded(minus(drop.position, gesture.start));
+    gesture.turn = drop.turn;
     for (const id of gesture.ids) {
       const placed = this.#placed.get(id);
-      if (placed) this.#place(placed, gesture.delta);
+      if (!placed) continue;
+      if (!drop.turn) this.#place(placed, gesture.delta);
+      else {
+        // Turned about the part that is held, which is then put where it goes.
+        const { position, rotation } = placed.instance;
+        const at = plus(drop.position, rotate(drop.turn, minus(position, gesture.start)));
+        placed.group.matrix.fromArray(toSceneMatrix(at, turnedBy(drop.turn, rotation)));
+        placed.group.matrixWorldNeedsUpdate = true;
+      }
     }
     this.#requestRender();
   }
@@ -1142,53 +1367,156 @@ export class Viewport {
   #showPlacement(event: ScreenPlace): void {
     const placement = this.#placement;
     if (!placement?.box) return;
-    placement.position = this.#dropPosition(event, placement.box, this.#surfaces(), placement.studs);
-    placement.ghost.visible = placement.position !== null;
-    if (placement.position) {
-      placement.ghost.matrix.fromArray(toSceneMatrix(placement.position, placement.request.rotation));
+    const drop = this.#drop(event, {
+      box: placement.box,
+      studs: placement.studs,
+      // A part that was not taken hold of anywhere is held by its middle.
+      grab: boxCentre(placement.box),
+      surfaces: this.#surfaces(),
+      hold: placement.hold,
+      adopt: true,
+    });
+    const asked = placement.request.rotation;
+    placement.landing = drop && { position: drop.position, rotation: drop.turn ? turnedBy(drop.turn, asked) : asked };
+    placement.ghost.visible = placement.landing !== null;
+    if (placement.landing) {
+      placement.ghost.matrix.fromArray(toSceneMatrix(placement.landing.position, placement.landing.rotation));
       placement.ghost.matrixWorldNeedsUpdate = true;
     }
     this.#requestRender();
   }
 
-  /**
-   * Where a box lands if dropped at the cursor. If studs of its own
-   * (`studs`, relative to its origin) meet free studs on the face of the
-   * model under the cursor, it goes where they meet: the studs are trusted,
-   * whatever the box around the part would rest on, so that a part which
-   * reaches below its own stud holes goes onto studs like any other.
-   * Otherwise it lands on the grid, on top of whatever of `surfaces` is
-   * under its box. `grab` is the point of the box to keep under the cursor (its
-   * middle if not given), `moving` the parts that are going with it. Null
-   * when the cursor is not over the floor or the model.
-   */
-  #dropPosition(
-    event: ScreenPlace,
-    box: Box,
-    surfaces: Mesh[],
-    studs: readonly StudPoint[],
-    grab?: PointXZ,
-    moving?: ReadonlySet<string>,
-  ): Vec3 | null {
-    this.#aim(event);
-    let cursor: PointXZ | null = null;
-    /** The point of the model under the cursor, if the cursor is over a part. */
-    let pointedAt: Vec3 | null = null;
+  /** How the camera sees the model, for matching studs by where they are on screen. */
+  #snapView(bounds: DOMRect): SnapView {
+    const at = new Vector3();
+    const forward = this.#camera.getWorldDirection(new Vector3());
+    return {
+      project: (point) => {
+        at.set(...toScenePosition(point)).project(this.#camera);
+        // Behind the camera, or beyond what it draws.
+        if (at.z < -1 || at.z > 1) return null;
+        return { x: ((at.x + 1) / 2) * bounds.width, y: ((1 - at.y) / 2) * bounds.height };
+      },
+      direction: [forward.x, -forward.y, -forward.z],
+    };
+  }
 
+  /**
+   * Where what is being carried lands if let go at a place on the screen;
+   * null when that place is not over the floor or the model.
+   *
+   * Three things are tried, in this order.
+   *
+   * Over a face of a part that has studs on it, or holes in it, the carried
+   * part is held against that face, at the depth at which its own holes are
+   * on those studs, with the point it was taken by under the cursor; and it
+   * is pulled onto the nearest studs that are free (`studSnap`). The studs
+   * are trusted there, whatever the box around the part would rest on: a
+   * part that reaches below its own stud holes goes onto studs like any
+   * other, and a face can be the side of a part or its underside as well as
+   * its top.
+   *
+   * Anywhere else it is held on the grid's level, on top of whatever is
+   * under its box, and is still pulled onto studs that are very near it as
+   * seen. A part that has been on a stud and is dragged off the edge of the
+   * face stays in that stud's plane until it lets go.
+   *
+   * Failing both, it lands on the grid.
+   *
+   * Over a face with studs the part may also be turned to fit: brought
+   * round to face them if it does not fit as it is held (`facingTurn`), and
+   * swivelled on the stud it comes down on if that seats more of its studs
+   * (`studTurn`). Both last only as long as it is held there.
+   */
+  #drop(event: ScreenPlace, carried: Carried): Drop | null {
+    this.#aim(event);
+    const { surfaces, moving, hold } = carried;
+    let { box, studs, grab } = carried;
     const hit = this.#raycaster.intersectObjects(surfaces, false)[0];
+    // A part out of the catalog goes the way round of the part it is held over.
+    const under = carried.adopt && hit ? this.#placed.get(hit.object.userData.partId as string)?.instance.rotation : undefined;
+    const base = under && isRotation(under) && under.some((value, index) => value !== IDENTITY_ROTATION[index]) ? under : null;
+    if (base) {
+      studs = turnStuds(studs, base);
+      box = placedBox(box, ORIGIN, base);
+      grab = rotate(base, grab);
+    }
+    const done = (drop: Drop | null): Drop | null =>
+      drop && base ? { position: drop.position, turn: drop.turn ? turnedBy(drop.turn, base) : base } : drop;
+    const bounds = this.#canvas.getBoundingClientRect();
+    const pointer: PointXY = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+    const view = this.#snapView(bounds);
+    const field = this.#field();
+    const snapping = this.#studSnap && studs.length > 0;
+    const grabOnFloor: PointXZ = { x: grab[0], z: grab[2] };
+    const ray = this.#raycaster.ray;
+    /** The line of sight through the cursor, in the model's terms. */
+    const eye = fromScenePosition(ray.origin.x, ray.origin.y, ray.origin.z);
+    const sight: Vec3 = [ray.direction.x, -ray.direction.y, -ray.direction.z];
+
+    /** The part held at `origin`, pulled onto studs if there are any to be had; null if not. */
+    const onStuds = (origin: Vec3, face: Owned | null): Drop | null => {
+      if (!snapping) return null;
+      const snap = studSnap(studs, origin, field, view, face, pointer, hold, moving);
+      return snap && { position: rounded(plus(origin, snap.move)), turn: null };
+    };
+
+    /** The part held against a face, turned by `turn` first, and pulled onto the face's studs; null if none will have it. */
+    const onFace = (face: StudFace, turn: Matrix3 | null): Drop | null => {
+      const as = turn
+        ? { studs: turnStuds(studs, turn), box: placedBox(box, ORIGIN, turn), grab: rotate(turn, grab) }
+        : { studs, box, grab };
+      const out = outOf(face.point);
+      const held = minus(face.at, as.grab);
+      // Out from the face by as much as puts the part's own holes on the face's studs.
+      const depth = dot(face.point.position, out) + seatDepth(face.point, as.studs, reachAgainst(as.box, out));
+      const origin = plus(held, times(out, depth - dot(held, out)));
+      const snap = studSnap(as.studs, origin, field, view, face, pointer, hold, moving);
+      if (!snap) return null;
+      const seated = plus(origin, snap.move);
+      // A swivel that takes the point being held far from the cursor is not what was meant.
+      const more = studTurn(as.studs, seated, snap, field, as.grab, SWIVEL_REACH, moving);
+      if (more) return { position: rounded(more.origin), turn: turn ? turnedBy(more.rotation, turn) : more.rotation };
+      return { position: rounded(seated), turn };
+    };
+
+    let cursor: PointXZ | null = null;
     if (hit) {
-      const [x, y, z] = fromScenePosition(hit.point.x, hit.point.y, hit.point.z);
-      pointedAt = [x, y, z];
+      const point = fromScenePosition(hit.point.x, hit.point.y, hit.point.z);
+      const face = snapping ? studFace(field, hit.object.userData.partId as string, point, sight) : null;
+      if (face) {
+        // As it is held first; brought round to face the studs only if that finds nothing.
+        const was = { ...hold };
+        let seated = onFace(face, null);
+        if (!seated) {
+          const facing = facingTurn(studs, face.point);
+          Object.assign(hold, was);
+          seated = facing && onFace(face, facing);
+        }
+        if (seated) return done(seated);
+      }
       const normal = hit.face
         ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
         : new Vector3(0, 1, 0);
-      if (normal.y > 0.5 || this.#onStud([x, y, z], moving)) {
+      if (normal.y > 0.5 || (face && outOf(face.point)[1] < -0.9)) {
         // On top of a part. The side of a stud is part of the top it stands on:
         // seen at a slant, studs are most of what the cursor meets there.
-        cursor = { x, z };
+        cursor = { x: point[0], z: point[2] };
       } else if (normal.y > -0.5) {
         // On the side of a part: stand next to it. LDraw's Z runs the other way.
-        cursor = besideFace({ x, z }, { x: normal.x, z: -normal.z }, box, grab);
+        cursor = besideFace({ x: point[0], z: point[2] }, { x: normal.x, z: -normal.z }, box, grabOnFloor);
+      }
+    } else if (snapping && hold.target && holding(hold, field, pointer)) {
+      // Off the edge of the face it was on: it keeps to the plane of the stud it is held by.
+      const stud = studs[hold.moving];
+      const { position, direction } = hold.target.point;
+      const towards = dot(direction, sight);
+      const along = Math.abs(towards) > 1e-6 ? (dot(direction, position) - dot(direction, eye)) / towards : -1;
+      if (stud && along > 0) {
+        const held = minus(plus(eye, times(sight, along)), grab);
+        const off = dot(direction, position) - dot(direction, plus(held, stud.point.position));
+        const seated = onStuds(plus(held, times(direction, off)), null);
+        if (seated) return done(seated);
       }
     }
     if (!cursor) {
@@ -1214,27 +1542,18 @@ export class Viewport {
       return height === null ? standingY(this.#floor, box) : restingY(height, box);
     };
 
-    if (this.#studSnap && studs.length > 0 && pointedAt) {
-      // The nearest place where a stud meets a free one on the face being pointed at.
-      const free = freeOrigin(cursor, box, grab);
-      for (const mate of studMates(studs, this.#field(), free, STUD_REACH, moving)) {
-        if (studOnFace(mate.at, pointedAt)) return mate.origin;
-      }
-    }
+    // Held freely: studs that are right beside it, as seen, still have it.
+    const free = freeOrigin(cursor, box, grabOnFloor);
+    const seated = onStuds([free.x, restingAt(free), free.z], null);
+    if (seated) return done(seated);
 
-    const origin = snapToGrid(cursor, box, this.#snapStep, grab);
-    return [origin.x, restingAt(origin), origin.z];
-  }
-
-  /** Whether a point on the model is on an upright stud, and not on the body of a part. */
-  #onStud(point: Vec3, moving?: ReadonlySet<string>): boolean {
-    for (const { owner, point: stud } of this.#field().near({ x: point[0], z: point[2] }, STUD_SIZE.radius)) {
-      if (!stud.male || stud.direction[1] > -0.999 || moving?.has(owner)) continue;
-      // -Y is up: the stud reaches from its position to its height above it.
-      const above = stud.position[1] - point[1];
-      if (above > -STUD_SIZE.slack && above < STUD_SIZE.height + STUD_SIZE.slack) return true;
-    }
-    return false;
+    // A part out of the catalog lands with its edges on the grid; one that is
+    // being moved goes whole steps from where it was.
+    const { start } = carried;
+    const origin = start
+      ? snapFrom({ x: start[0], z: start[2] }, free, this.#snapStep)
+      : snapToGrid(cursor, box, this.#snapStep, grabOnFloor);
+    return done({ position: [origin.x, restingAt(origin), origin.z], turn: null });
   }
 
   /**
@@ -1274,6 +1593,12 @@ export class Viewport {
       const toRings = this.#camera.position.distanceTo(this.#rings.group.position);
       near = Math.min(near, toRings - ring);
       far = Math.max(far, toRings + ring);
+    }
+    const arrows = this.#handles.fit(this.#camera, this.#canvas.clientHeight);
+    if (arrows > 0) {
+      const toArrows = this.#camera.position.distanceTo(this.#handles.group.position);
+      near = Math.min(near, toArrows - arrows);
+      far = Math.max(far, toArrows + arrows);
     }
     this.#camera.near = Math.max(near, toTarget / 50);
     this.#camera.far = Math.max(far, this.#camera.near * 2);

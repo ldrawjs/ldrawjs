@@ -85,6 +85,32 @@ export const pl: Strings = {
     },
     unit: "LDU",
     toStuds: "Przyciągaj do wypustek",
+    height: {
+      title: "Krok wysokości",
+      steps: {
+        24: "1 klocek",
+        8: "1 płytka",
+        4: "1/2 płytki",
+        1: "Dokładne",
+      },
+    },
+    angle: "Krok obrotu",
+  },
+
+  timeline: {
+    title: "Oś czasu",
+    step: "Krok",
+    menu: "Kroki",
+    first: "Pierwszy krok",
+    previous: "Poprzedni krok",
+    next: "Następny krok",
+    last: "Ostatni krok",
+    insertBefore: "Wstaw krok przed",
+    insertAfter: "Wstaw krok po",
+    remove: "Usuń krok",
+    earlier: "Pokaż wcześniej",
+    later: "Pokaż później",
+    moveHere: "Przenieś zaznaczenie tutaj",
   },
 
   docks: {
@@ -213,6 +239,8 @@ export const pl: Strings = {
       mouse: "Mysz, w widoku 3D",
       tree: "Mysz, na liście modelu",
       panels: "Mysz, na panelach",
+      steps: "Kroki budowy",
+      timeline: "Mysz, na osi czasu",
     },
     keys: {
       open: "Otwórz model",
@@ -231,7 +259,9 @@ export const pl: Strings = {
       tip: "Przechyl do tyłu albo do siebie",
       move:
         "Przesuń zaznaczenie o jeden krok przyciągania w lewo lub w prawo, tak jak widać na ekranie. Bez zaznaczenia W A S D przesuwają podłogę",
-      lift: "Przesuń zaznaczenie w górę lub w dół o wysokość płytki",
+      lift: "Przesuń zaznaczenie w górę lub w dół o krok wysokości",
+      step: "Przejdź do poprzedniego lub następnego kroku budowy",
+      stepEnds: "Przejdź do pierwszego lub ostatniego kroku",
       help: "Pokaż tę stronę albo ją zamknij",
     },
     mouse: {
@@ -259,7 +289,13 @@ export const pl: Strings = {
       turnMode: "Pokaż pierścienie obrotu albo je ukryj",
       dragRing: "Przeciąganie pierścienia",
       turn: "Obróć zaznaczone części wokół osi tego pierścienia",
-      turnSteps: "Obracaj je co 15°",
+      turnSteps: "Obracaj je skokowo",
+      dragHandle: "Przeciągnij strzałkę lub kwadrat",
+      slide: "Przesuń zaznaczone części wzdłuż tej osi albo w tej płaszczyźnie",
+      clickStep: "Kliknij krok",
+      goToStep: "Pokaż model taki, jaki jest w tym kroku",
+      dragToStep: "Przeciągnij część na krok",
+      moveToStep: "Dodaj ją w tym kroku",
       treeToggle: "Zamknij grupę albo ją otwórz",
       treeRename: "Zmień nazwę grupy",
       dragTab: "Przeciąganie karty",

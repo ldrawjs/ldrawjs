@@ -329,3 +329,117 @@ describe("hidden parts", () => {
     expect(document.hidden.size).toBe(0);
   });
 });
+
+describe("building steps", () => {
+  /** Three bricks, one in each of three steps. */
+  function threeSteps(): EditorDocument {
+    const document = new EditorDocument();
+    document.replace({
+      name: "steps.ldr",
+      preamble: [],
+      parts: [
+        { part: "3001", color: 4 },
+        { part: "3001", color: 1, step: 2 },
+        { part: "3001", color: 2, step: 3 },
+      ],
+    });
+    return document;
+  }
+  const steps = (document: EditorDocument) => document.parts.map((part) => part.step ?? 1);
+
+  it("opens a model at its last step, with everything in it to be seen", () => {
+    const document = threeSteps();
+    expect([document.step, document.lastStep]).toEqual([3, 3]);
+    expect(document.parts.every((part) => document.isVisible(part))).toBe(true);
+    // A model without steps is all one step, and its parts say nothing about it.
+    const plain = new EditorDocument();
+    plain.addPart({ part: "3001", color: 4 });
+    expect([plain.step, plain.lastStep, plain.parts[0]!.step]).toEqual([1, 1, undefined]);
+  });
+
+  it("shows only what has been added by the step it is at", () => {
+    const document = threeSteps();
+    document.setStep(2);
+    expect(document.parts.map((part) => document.isVisible(part))).toEqual([true, true, false]);
+    document.setStep(1);
+    expect(document.parts.map((part) => document.isVisible(part))).toEqual([true, false, false]);
+    // A hidden part is not seen at any step.
+    document.setStep(3);
+    document.setHidden([document.parts[0]!.id], true);
+    expect(document.isVisible(document.parts[0]!)).toBe(false);
+  });
+
+  it("goes no lower than the first step, and one beyond the last and no further", () => {
+    const document = threeSteps();
+    document.setStep(0);
+    expect(document.step).toBe(1);
+    document.setStep(99);
+    expect(document.step).toBe(4);
+  });
+
+  it("tells listeners when the step changes, and not when it does not", () => {
+    const document = threeSteps();
+    const listener = vi.fn();
+    document.subscribe(listener);
+    document.setStep(2);
+    document.setStep(2);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes out of the selection what is not there at the step gone to", () => {
+    const document = threeSteps();
+    document.setSelection(document.parts.map((part) => part.id));
+    document.setStep(2);
+    expect([...document.selection]).toEqual([document.parts[0]!.id, document.parts[1]!.id]);
+  });
+
+  it("adds a new part in the step it is at", () => {
+    const document = threeSteps();
+    document.setStep(2);
+    expect(document.addPart({ part: "3020", color: 4 }).step).toBe(2);
+    // One beyond the last: a new step, which the part makes the last.
+    document.setStep(4);
+    expect(document.addPart({ part: "3020", color: 4 }).step).toBe(4);
+    expect(document.lastStep).toBe(4);
+    // A part that says where it goes, goes there.
+    expect(document.addPart({ part: "3020", color: 4, step: 1 }).step).toBeUndefined();
+  });
+
+  it("moves parts to another step, as one change that can be taken back", () => {
+    const document = threeSteps();
+    const [first, , third] = document.parts;
+    document.updateParts(new Map([[third!.id, { step: 1 }], [first!.id, { step: 2 }]]));
+    expect(steps(document)).toEqual([2, 2, 1]);
+    // In the first step it says nothing again.
+    expect(document.parts[2]!.step).toBeUndefined();
+    document.undo();
+    expect(steps(document)).toEqual([1, 2, 3]);
+  });
+
+  it("makes room for a step, and takes one away", () => {
+    const document = threeSteps();
+    document.insertStep(2);
+    expect(steps(document)).toEqual([1, 3, 4]);
+    document.removeStep(2);
+    expect(steps(document)).toEqual([1, 2, 3]);
+    // A step that goes takes its parts to the one before it.
+    document.removeStep(3);
+    expect(steps(document)).toEqual([1, 2, 2]);
+    // The first has none before it: the second joins it.
+    document.removeStep(1);
+    expect(steps(document)).toEqual([1, 1, 1]);
+    // And with one step left there is nothing to take away.
+    const before = document.parts;
+    document.removeStep(1);
+    expect(document.parts).toBe(before);
+  });
+
+  it("does not stay at a step that undoing took away", () => {
+    const document = threeSteps();
+    document.setStep(4);
+    document.addPart({ part: "3020", color: 4 });
+    document.setStep(5);
+    document.undo();
+    expect([document.lastStep, document.step]).toEqual([3, 4]);
+  });
+});

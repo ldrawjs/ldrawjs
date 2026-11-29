@@ -10,7 +10,7 @@
  * there is nothing to change.
  */
 
-export const PANELS = ["parts", "colors", "model", "properties"] as const;
+export const PANELS = ["parts", "colors", "model", "timeline", "properties"] as const;
 export type PanelId = (typeof PANELS)[number];
 
 export const SIDES = ["left", "right"] as const;
@@ -66,9 +66,10 @@ export function defaultLayout(): Layout {
     // The palette has the most in it and gets the most room.
     right: {
       width: DEFAULT_DOCK_WIDTH,
+      // The timeline is not out to begin with: a model has steps only once someone gives it some.
       areas: [area("a2", "colors", 3), area("a3", "model", 2), area("a4", "properties", 3)],
     },
-    home: { parts: "left", colors: "right", model: "right", properties: "right" },
+    home: { parts: "left", colors: "right", model: "right", timeline: "right", properties: "right" },
   };
 }
 

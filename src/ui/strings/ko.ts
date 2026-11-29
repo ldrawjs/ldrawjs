@@ -78,6 +78,32 @@ export const ko: Strings = {
     },
     unit: "LDU",
     toStuds: "스터드에 스냅",
+    height: {
+      title: "높이 간격",
+      steps: {
+        24: "브릭 1개",
+        8: "플레이트 1장",
+        4: "플레이트 1/2장",
+        1: "미세",
+      },
+    },
+    angle: "회전 간격",
+  },
+
+  timeline: {
+    title: "타임라인",
+    step: "단계",
+    menu: "단계",
+    first: "첫 단계",
+    previous: "이전 단계",
+    next: "다음 단계",
+    last: "마지막 단계",
+    insertBefore: "앞에 단계 삽입",
+    insertAfter: "뒤에 단계 삽입",
+    remove: "단계 제거",
+    earlier: "더 일찍 표시",
+    later: "더 늦게 표시",
+    moveHere: "선택 항목을 여기로 이동",
   },
 
   docks: {
@@ -205,6 +231,8 @@ export const ko: Strings = {
       mouse: "마우스: 3D 보기",
       tree: "마우스: 모델 목록",
       panels: "마우스: 패널",
+      steps: "조립 단계",
+      timeline: "마우스, 타임라인에서",
     },
     keys: {
       open: "모델 열기",
@@ -223,7 +251,9 @@ export const ko: Strings = {
       tip: "뒤쪽 또는 앞쪽으로 기울이기",
       move:
         "선택 항목을 화면 기준 왼쪽 또는 오른쪽으로 스냅 한 단계 이동. 선택한 것이 없으면 W A S D로 바닥 이동",
-      lift: "선택 항목을 플레이트 한 장 높이만큼 위아래로 이동",
+      lift: "선택 항목을 높이 간격만큼 위아래로 이동",
+      step: "이전 또는 다음 조립 단계로 이동",
+      stepEnds: "첫 단계 또는 마지막 단계로 이동",
       help: "이 페이지 표시 또는 닫기",
     },
     mouse: {
@@ -251,7 +281,13 @@ export const ko: Strings = {
       turnMode: "회전 링을 표시하거나 숨김",
       dragRing: "링 드래그",
       turn: "선택한 부품을 그 링의 축을 중심으로 회전",
-      turnSteps: "15° 단위로 회전",
+      turnSteps: "간격 단위로 회전",
+      dragHandle: "화살표나 사각형 드래그",
+      slide: "선택한 부품을 그 축을 따라, 또는 그 평면 안에서 이동",
+      clickStep: "단계 클릭",
+      goToStep: "그 단계에서의 모델 표시",
+      dragToStep: "부품을 단계로 드래그",
+      moveToStep: "그 단계에서 추가하기",
       treeToggle: "그룹 닫기 또는 열기",
       treeRename: "그룹 이름 바꾸기",
       dragTab: "탭 드래그",

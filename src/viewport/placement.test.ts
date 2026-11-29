@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import type { Box } from "../core";
-import { besideFace, floorUnder, freeOrigin, restingY, snapToGrid, standingY, supportPoints } from "./placement";
+import {
+  besideFace,
+  floorUnder,
+  freeOrigin,
+  restingY,
+  snapFrom,
+  snapToGrid,
+  standingY,
+  supportPoints,
+} from "./placement";
 
 type Footprint = Box;
 
@@ -170,5 +179,15 @@ describe("besideFace", () => {
       const left = snapToGrid(besideFace({ x: -40, z: 0 }, { x: -1, z: 0 }, BRICK_2X4, grab), BRICK_2X4, 20, grab);
       expect(edges(left, BRICK_2X4).right).toBe(-40);
     }
+  });
+});
+
+describe("a part moved from where it was", () => {
+  it("goes whole steps from there, and stays as far off the grid as it was", () => {
+    // Put 5 and 3 off the grid on purpose, and dragged 47 along and 52 back.
+    expect(snapFrom({ x: 105, z: 3 }, { x: 152, z: -49 }, 20)).toEqual({ x: 145, z: -57 });
+    // Not far enough to make a step: it stays.
+    expect(snapFrom({ x: 105, z: 3 }, { x: 113, z: 9 }, 20)).toEqual({ x: 105, z: 3 });
+    expect(snapFrom({ x: 0, z: 0 }, { x: 7.4, z: -2.6 }, 1)).toEqual({ x: 7, z: -3 });
   });
 });

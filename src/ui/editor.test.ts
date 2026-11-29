@@ -19,7 +19,7 @@ import { createEditor, type Editor } from "./editor";
 import { isModelFile } from "./files";
 import { handleKey } from "./keyboard";
 import type { LanguageControl } from "./language";
-import { editMenu, fileMenu, helpMenu, isCommand, isSubmenu, selectionMenu, type MenuItem } from "./menu";
+import { editMenu, fileMenu, helpMenu, isCommand, isSubmenu, selectionMenu, stepItems, type MenuItem } from "./menu";
 
 /** A catalog with two parts, one of which used to go by another id. */
 const catalog = parseCatalog({
@@ -116,7 +116,8 @@ describe("placing", () => {
       slide: () => {},
       aimPlacement: (place) => {
         held.push(place);
-        return place ? landing() : null;
+        const at = place ? landing() : null;
+        return at && { position: at, rotation: IDENTITY_ROTATION };
       },
       placementReady: () => ready,
     });
@@ -211,7 +212,7 @@ describe("placing", () => {
       boxOf: () => BRICK_BOX,
       viewDirection: () => FRONT,
       slide: () => {},
-      aimPlacement: () => (lands ? [40, -24, 20] : null),
+      aimPlacement: () => (lands ? { position: [40, -24, 20], rotation: IDENTITY_ROTATION } : null),
       placementReady: () => ready,
     });
 
@@ -1458,6 +1459,125 @@ describe("keyboard shortcuts", () => {
     expect(handleKey(editor, key("KeyQ"))).toBe(false);
     expect(handleKey(editor, key("KeyR", { metaKey: true }))).toBe(false);
     expect(handleKey(editor, key("KeyW", { altKey: true }))).toBe(false);
+    dispose();
+  });
+});
+
+describe("building steps", () => {
+  /** A model of three bricks, one in each of three steps, shown at the last. */
+  function threeSteps() {
+    const made = setup();
+    made.document.replace({
+      name: "steps.ldr",
+      preamble: [],
+      parts: [
+        { part: "3001", color: 4 },
+        { part: "3001", color: 1, step: 2 },
+        { part: "3001", color: 2, step: 3 },
+      ],
+    });
+    flush();
+    return made;
+  }
+  const steps = (document: EditorDocument) => document.parts.map((part) => part.step ?? 1);
+  const press = (code: string, shiftKey = false) => ({ code, key: "", shiftKey, ctrlKey: false, metaKey: false, altKey: false }) as KeyboardEvent;
+
+  it("says which step the model is shown at, and goes between them", () => {
+    const { editor, dispose } = threeSteps();
+    expect([editor.step(), editor.lastStep()]).toEqual([3, 3]);
+    editor.stepBy(-1);
+    flush();
+    expect(editor.step()).toBe(2);
+    editor.goToStep(1);
+    editor.stepBy(-1);
+    flush();
+    expect(editor.step()).toBe(1);
+    // One on from the last is a new step, and there it stops.
+    editor.goToStep(3);
+    editor.stepBy(1);
+    editor.stepBy(1);
+    flush();
+    expect(editor.step()).toBe(4);
+    dispose();
+  });
+
+  it("goes by the bracket keys: one step, or with Shift all the way", () => {
+    const { editor, dispose } = threeSteps();
+    expect(handleKey(editor, press("BracketLeft"))).toBe(true);
+    expect(editor.document.step).toBe(2);
+    handleKey(editor, press("BracketLeft", true));
+    expect(editor.document.step).toBe(1);
+    handleKey(editor, press("BracketRight"));
+    expect(editor.document.step).toBe(2);
+    handleKey(editor, press("BracketRight", true));
+    expect(editor.document.step).toBe(3);
+    dispose();
+  });
+
+  it("adds what is placed to the step being shown", () => {
+    const { editor, document, dispose } = threeSteps();
+    editor.goToStep(2);
+    editor.pickPart(BRICK);
+    editor.placeAt([0, -72, 0]);
+    expect(document.parts.at(-1)!.step).toBe(2);
+    dispose();
+  });
+
+  it("makes a new step and shows the model at it", () => {
+    const { editor, document, dispose } = threeSteps();
+    editor.goToStep(2);
+    editor.insertStep("before");
+    // What was the second step is now the third, and the second has nothing in it.
+    expect([steps(document), document.step]).toEqual([[1, 3, 4], 2]);
+    editor.insertStep("after");
+    expect([steps(document), document.step]).toEqual([[1, 4, 5], 3]);
+    // The two together are one change to take back.
+    document.undo();
+    expect(steps(document)).toEqual([1, 3, 4]);
+    dispose();
+  });
+
+  it("takes a step away", () => {
+    const { editor, document, dispose } = threeSteps();
+    editor.removeStep();
+    expect([steps(document), document.step]).toEqual([[1, 2, 2], 3]);
+    editor.removeStep(1);
+    expect(steps(document)).toEqual([1, 1, 1]);
+    dispose();
+  });
+
+  it("has the selected parts added earlier or later", () => {
+    const { editor, document, dispose } = threeSteps();
+    const second = document.parts[1]!.id;
+    editor.select([second], "replace");
+    editor.shiftSelection(-1);
+    expect(steps(document)).toEqual([1, 1, 3]);
+    editor.shiftSelection(1);
+    editor.shiftSelection(1);
+    expect(steps(document)).toEqual([1, 3, 3]);
+    // Moved beyond the step being shown, a part is no longer there to be selected.
+    editor.shiftSelection(1);
+    expect([steps(document), document.selection.size]).toEqual([[1, 4, 3], 0]);
+    editor.moveToStep([second], 2);
+    expect(steps(document)).toEqual([1, 2, 3]);
+    dispose();
+  });
+
+  it("offers the steps in the View menu, with what cannot be done greyed out", () => {
+    const { editor, dispose } = threeSteps();
+    const lines = () => stepItems(editor).filter(isCommand);
+    const line = (label: string) => lines().find((item) => item.label === label)!;
+    expect(line("Next Step").enabled).toBe(true);
+    expect(line("Last Step").enabled).toBe(false);
+    expect(line("Show Later").enabled).toBe(false);
+    line("First Step").run();
+    flush();
+    expect(editor.step()).toBe(1);
+    expect(line("First Step").enabled).toBe(false);
+    expect(line("Previous Step").enabled).toBe(false);
+    // On a step of the timeline the making and removing are about that step.
+    stepItems(editor, 3).filter(isCommand).find((item) => item.label === "Remove Step")!.run();
+    expect(editor.document.lastStep).toBe(2);
     dispose();
   });
 });

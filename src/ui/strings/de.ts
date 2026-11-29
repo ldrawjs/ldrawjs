@@ -78,6 +78,32 @@ export const de: Strings = {
     },
     unit: "LDU",
     toStuds: "An Noppen einrasten",
+    height: {
+      title: "Höhenschritt",
+      steps: {
+        24: "1 Stein",
+        8: "1 Platte",
+        4: "1/2 Platte",
+        1: "Fein",
+      },
+    },
+    angle: "Drehschritt",
+  },
+
+  timeline: {
+    title: "Zeitleiste",
+    step: "Schritt",
+    menu: "Schritte",
+    first: "Erster Schritt",
+    previous: "Vorheriger Schritt",
+    next: "Nächster Schritt",
+    last: "Letzter Schritt",
+    insertBefore: "Schritt davor einfügen",
+    insertAfter: "Schritt danach einfügen",
+    remove: "Schritt entfernen",
+    earlier: "Früher zeigen",
+    later: "Später zeigen",
+    moveHere: "Auswahl hierher verschieben",
   },
 
   docks: {
@@ -207,6 +233,8 @@ export const de: Strings = {
       mouse: "Maus, in der 3D-Ansicht",
       tree: "Maus, in der Modellliste",
       panels: "Maus, auf den Panels",
+      steps: "Bauschritte",
+      timeline: "Maus, in der Zeitleiste",
     },
     keys: {
       open: "Modell öffnen",
@@ -225,7 +253,9 @@ export const de: Strings = {
       tip: "Nach hinten kippen, oder nach vorn",
       move:
         "Auswahl um einen Rasterschritt nach links oder rechts bewegen, wie auf dem Bildschirm gesehen. Ohne Auswahl verschieben W A S D den Boden",
-      lift: "Auswahl um eine Plattenhöhe nach oben oder unten bewegen",
+      lift: "Auswahl um einen Höhenschritt nach oben oder unten bewegen",
+      step: "Zum vorherigen oder nächsten Bauschritt gehen",
+      stepEnds: "Zum ersten oder letzten Schritt gehen",
       help: "Diese Seite anzeigen, oder schließen",
     },
     mouse: {
@@ -253,7 +283,13 @@ export const de: Strings = {
       turnMode: "Die Drehringe einblenden oder wieder ausblenden",
       dragRing: "Ring ziehen",
       turn: "Die ausgewählten Teile um die Achse dieses Rings drehen",
-      turnSteps: "In Schritten von 15° drehen",
+      turnSteps: "In Schritten drehen",
+      dragHandle: "Pfeil oder Quadrat ziehen",
+      slide: "Die ausgewählten Teile entlang dieser Achse oder in dieser Ebene verschieben",
+      clickStep: "Schritt anklicken",
+      goToStep: "Das Modell so zeigen, wie es in diesem Schritt ist",
+      dragToStep: "Teil auf einen Schritt ziehen",
+      moveToStep: "Es stattdessen in diesem Schritt hinzufügen",
       treeToggle: "Gruppe schließen, oder öffnen",
       treeRename: "Gruppe umbenennen",
       dragTab: "Tab ziehen",

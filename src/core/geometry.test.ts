@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   anglesOf,
   axisRotation,
+  isRotation,
   multiply,
   placedBox,
   quarterTurns,
   relativeBox,
   rotate,
+  rotationAbout,
   rotationOf,
   turnedBy,
   unionBoxes,
@@ -180,5 +182,35 @@ describe("turnedBy", () => {
 
     const stretched: Matrix3 = [1, 0, 0, 0, 2, 0, 0, 0, 1];
     expect(turnedBy(quarterTurns("y", 1), stretched)).toEqual([0, 0, 1, 0, 2, 0, -1, 0, 0]);
+  });
+});
+
+describe("a turn about any axis", () => {
+  const near = (a: readonly number[], b: readonly number[]) => a.forEach((value, index) => expect(value).toBeCloseTo(b[index]!, 6));
+
+  it("is the turn about an axis of the model when that is the axis", () => {
+    expect(rotationAbout([0, 1, 0], Math.PI / 2)).toEqual(axisRotation("y", 90));
+    expect(rotationAbout([1, 0, 0], Math.PI)).toEqual(quarterTurns("x", 2));
+  });
+
+  it("leaves the axis where it is and takes everything else round it", () => {
+    const slant = Math.SQRT1_2;
+    const turn = rotationAbout([slant, 0, slant], Math.PI / 3);
+    near(rotate(turn, [slant, 0, slant]), [slant, 0, slant]);
+    // The same length afterwards, and a third of a half turn away.
+    const turned = rotate(turn, [0, 1, 0]);
+    expect(Math.hypot(...turned)).toBeCloseTo(1, 6);
+    expect(turned[1]).toBeCloseTo(0.5, 6);
+  });
+});
+
+describe("a matrix that only turns", () => {
+  it("is told from one that stretches or mirrors", () => {
+    expect(isRotation(axisRotation("z", 37))).toBe(true);
+    expect(isRotation(rotationAbout([0, 0.6, 0.8], 1))).toBe(true);
+    expect(isRotation([2, 0, 0, 0, 1, 0, 0, 0, 1])).toBe(false);
+    expect(isRotation([-1, 0, 0, 0, 1, 0, 0, 0, 1])).toBe(false);
+    // Written to three decimals, as model files have them.
+    expect(isRotation([0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866])).toBe(true);
   });
 });

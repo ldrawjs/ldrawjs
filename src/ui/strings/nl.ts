@@ -78,6 +78,32 @@ export const nl: Strings = {
     },
     unit: "LDU",
     toStuds: "Vastklikken op noppen",
+    height: {
+      title: "Hoogtestap",
+      steps: {
+        24: "1 steen",
+        8: "1 plaat",
+        4: "1/2 plaat",
+        1: "Fijn",
+      },
+    },
+    angle: "Draaistap",
+  },
+
+  timeline: {
+    title: "Tijdlijn",
+    step: "Stap",
+    menu: "Stappen",
+    first: "Eerste stap",
+    previous: "Vorige stap",
+    next: "Volgende stap",
+    last: "Laatste stap",
+    insertBefore: "Stap ervoor invoegen",
+    insertAfter: "Stap erna invoegen",
+    remove: "Stap verwijderen",
+    earlier: "Eerder tonen",
+    later: "Later tonen",
+    moveHere: "Selectie hierheen verplaatsen",
   },
 
   docks: {
@@ -206,6 +232,8 @@ export const nl: Strings = {
       mouse: "Muis, in de 3D-weergave",
       tree: "Muis, in de modellijst",
       panels: "Muis, op de panelen",
+      steps: "Bouwstappen",
+      timeline: "Muis, in de tijdlijn",
     },
     keys: {
       open: "Een model openen",
@@ -224,7 +252,9 @@ export const nl: Strings = {
       tip: "Naar achteren kantelen, of naar je toe",
       move:
         "De selectie één klikstap naar links of rechts verplaatsen, zoals op het scherm gezien. Zonder selectie verschuiven W A S D de vloer",
-      lift: "De selectie één plaathoogte omhoog of omlaag verplaatsen",
+      lift: "De selectie één hoogtestap omhoog of omlaag verplaatsen",
+      step: "Naar de vorige of de volgende bouwstap gaan",
+      stepEnds: "Naar de eerste of de laatste stap gaan",
       help: "Deze pagina tonen, of sluiten",
     },
     mouse: {
@@ -252,7 +282,13 @@ export const nl: Strings = {
       turnMode: "De draairingen tonen, of weer verbergen",
       dragRing: "Een ring slepen",
       turn: "De geselecteerde onderdelen om de as van die ring draaien",
-      turnSteps: "Ze in stappen van 15° draaien",
+      turnSteps: "Ze in stappen draaien",
+      dragHandle: "Een pijl of vierkant slepen",
+      slide: "De geselecteerde onderdelen langs die as of in dat vlak verplaatsen",
+      clickStep: "Op een stap klikken",
+      goToStep: "Het model tonen zoals het in die stap is",
+      dragToStep: "Een onderdeel naar een stap slepen",
+      moveToStep: "Het in die stap toevoegen",
       treeToggle: "De groep sluiten, of openen",
       treeRename: "De groep een andere naam geven",
       dragTab: "Een tabblad slepen",

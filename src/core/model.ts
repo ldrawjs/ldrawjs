@@ -29,6 +29,16 @@ export interface PartInstance {
   readonly trailing?: readonly string[];
   /** The id of the group the part is in, if it is in one: the innermost. */
   readonly group?: string;
+  /**
+   * The building step the part is added in, counted from 1. Left out for a
+   * part of the first step, which is every part of a model without steps.
+   */
+  readonly step?: number;
+}
+
+/** The building step a part is added in: 1 for a part that does not say. */
+export function stepOf(part: { readonly step?: number }): number {
+  return part.step ?? 1;
 }
 
 /**
@@ -56,4 +66,6 @@ export interface NewPart {
    * `ModelContent.groups`) or one already in the document.
    */
   readonly group?: string;
+  /** The building step to add it in. Left out, it goes in the step the document is at; in a file, the first. */
+  readonly step?: number;
 }

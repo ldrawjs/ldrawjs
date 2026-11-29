@@ -68,6 +68,27 @@ export const ModelIcon: Component = () => (
   </svg>
 );
 
+/** The timeline: steps one after another, each with more in it than the last. */
+export const TimelineIcon: Component = () => (
+  <svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+    <path d="M2.5 12.5h3v-3h3v-3h3v-3h2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
+  </svg>
+);
+
+/** One step back or on, and all the way to an end: for the buttons that go between steps. */
+export const StepIcon: Component<{ to: "first" | "previous" | "next" | "last" }> = (props) => (
+  <svg class="icon step-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+    <g
+      fill="currentColor"
+      // Drawn pointing back; the two that go on are the same pictures the other way round.
+      transform={props.to === "next" || props.to === "last" ? "translate(16 0) scale(-1 1)" : undefined}
+    >
+      <path d={props.to === "first" || props.to === "last" ? "M12 3.5v9L6 8z" : "M10.5 3.5v9L4.5 8z"} />
+      {props.to === "first" || props.to === "last" ? <rect x="4" y="3.5" width="1.6" height="9" /> : null}
+    </g>
+  </svg>
+);
+
 /** The properties: three sliders. */
 export const PropertiesIcon: Component = () => (
   <svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">

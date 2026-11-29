@@ -1,8 +1,9 @@
 import { createContext } from "solid-js";
 
+import { stepOf } from "../core";
 import { COLOR_MODES, type ColorModeControl } from "./color-mode";
 import { PANELS } from "./docks";
-import { SNAP_STEPS, type Editor } from "./editor";
+import { ANGLE_STEPS, HEIGHT_STEPS, SNAP_STEPS, type Editor } from "./editor";
 import type { FileActions } from "./files";
 import {
   GRID_COLOR_NAMES,
@@ -154,6 +155,38 @@ function snapMenu(editor: Editor): Submenu {
   };
 }
 
+/** The step that parts move by up and down: a submenu, with the one in force ticked. */
+function heightMenu(editor: Editor): Submenu {
+  const t = strings.snap;
+  return {
+    label: t.height.title,
+    enabled: true,
+    items: HEIGHT_STEPS.map((step) => ({
+      label: t.height.steps[step],
+      detail: `${step} ${t.unit}`,
+      enabled: true,
+      checked: editor.heightStep() === step,
+      radio: true,
+      run: () => editor.setHeightStep(step),
+    })),
+  };
+}
+
+/** The step the rings turn by with Shift held: a submenu, with the one in force ticked. */
+function angleMenu(editor: Editor): Submenu {
+  return {
+    label: strings.snap.angle,
+    enabled: true,
+    items: ANGLE_STEPS.map((step) => ({
+      label: `${step}°`,
+      enabled: true,
+      checked: editor.angleStep() === step,
+      radio: true,
+      run: () => editor.setAngleStep(step),
+    })),
+  };
+}
+
 /**
  * The Edit menu: undo and redo, turning, what the menu at the cursor has for
  * the selection, and the step that moving and placing go by.
@@ -173,6 +206,8 @@ export function editMenu(editor: Editor): MenuItem[] {
     ...selectionItems(editor),
     "separator",
     snapMenu(editor),
+    heightMenu(editor),
+    angleMenu(editor),
   ];
 }
 
@@ -261,8 +296,40 @@ function gridItems(grid: GridControl): MenuItem[] {
 }
 
 /** The View menu: how the app is drawn, and the floor grid of the 3D view. */
-export function viewMenu(colorMode: ColorModeControl, grid: GridControl): MenuItem[] {
-  return [colorModeMenu(colorMode), "separator", ...gridItems(grid)];
+/**
+ * The building steps: going from one to the next, making and removing
+ * them, and having the selected parts added earlier or later. `at` is the
+ * step the making and removing are about; the one being looked at, if none
+ * is given.
+ */
+export function stepItems(editor: Editor, at?: number): (MenuCommand | "separator")[] {
+  const t = strings.timeline;
+  const step = editor.step();
+  const last = editor.lastStep();
+  const about = at ?? step;
+  const any = editor.document.selection.size > 0;
+  const earliest = Math.min(...editor.document.parts.filter((part) => editor.document.selection.has(part.id)).map(stepOf));
+  return [
+    { label: t.first, shortcut: keyOf("stepEnds"), enabled: step > 1, run: () => editor.goToStep(1) },
+    { label: t.previous, shortcut: keyOf("step"), enabled: step > 1, run: () => editor.stepBy(-1) },
+    { label: t.next, shortcut: keyOf("step", 1), enabled: step <= last, run: () => editor.stepBy(1) },
+    { label: t.last, shortcut: keyOf("stepEnds", 1), enabled: step !== last, run: () => editor.goToStep(last) },
+    "separator",
+    { label: t.insertBefore, enabled: true, run: () => editor.insertStep("before", about) },
+    { label: t.insertAfter, enabled: about <= last, run: () => editor.insertStep("after", about) },
+    // With one step there is none to join it to.
+    { label: t.remove, enabled: last > 1 && about <= last, run: () => editor.removeStep(about) },
+    "separator",
+    { label: t.earlier, enabled: any && earliest > 1, run: () => editor.shiftSelection(-1) },
+    { label: t.later, enabled: any, run: () => editor.shiftSelection(1) },
+  ];
+}
+
+export function viewMenu(colorMode: ColorModeControl, grid: GridControl, editor?: Editor): MenuItem[] {
+  const steps: MenuItem[] = editor
+    ? [{ label: strings.timeline.menu, enabled: true, items: stepItems(editor) }, "separator"]
+    : [];
+  return [...steps, colorModeMenu(colorMode), "separator", ...gridItems(grid)];
 }
 
 /** The languages the interface has, each under its own name for itself, the one in force ticked. */

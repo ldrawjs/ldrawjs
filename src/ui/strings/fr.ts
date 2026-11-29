@@ -78,6 +78,32 @@ export const fr: Strings = {
     },
     unit: "LDU",
     toStuds: "Aimanter aux tenons",
+    height: {
+      title: "Pas de hauteur",
+      steps: {
+        24: "1 brique",
+        8: "1 plaque",
+        4: "1/2 plaque",
+        1: "Fin",
+      },
+    },
+    angle: "Pas de rotation",
+  },
+
+  timeline: {
+    title: "Chronologie",
+    step: "Étape",
+    menu: "Étapes",
+    first: "Première étape",
+    previous: "Étape précédente",
+    next: "Étape suivante",
+    last: "Dernière étape",
+    insertBefore: "Insérer une étape avant",
+    insertAfter: "Insérer une étape après",
+    remove: "Supprimer l'étape",
+    earlier: "Montrer plus tôt",
+    later: "Montrer plus tard",
+    moveHere: "Déplacer la sélection ici",
   },
 
   docks: {
@@ -207,6 +233,8 @@ export const fr: Strings = {
       mouse: "Souris, dans la vue 3D",
       tree: "Souris, dans la liste du modèle",
       panels: "Souris, sur les panneaux",
+      steps: "Étapes de construction",
+      timeline: "Souris, dans la chronologie",
     },
     keys: {
       open: "Ouvrir un modèle",
@@ -225,7 +253,9 @@ export const fr: Strings = {
       tip: "La basculer vers l'arrière, ou vers vous",
       move:
         "Déplacer la sélection d'un pas d'aimantation vers la gauche ou la droite, tel que vu à l'écran. Sans sélection, W A S D font glisser le sol",
-      lift: "Monter ou descendre la sélection d'une hauteur de plaque",
+      lift: "Monter ou descendre la sélection d'un pas de hauteur",
+      step: "Aller à l'étape de construction précédente ou suivante",
+      stepEnds: "Aller à la première ou à la dernière étape",
       help: "Afficher cette page, ou la fermer",
     },
     mouse: {
@@ -253,7 +283,13 @@ export const fr: Strings = {
       turnMode: "Afficher les anneaux de rotation, ou les masquer",
       dragRing: "Faire glisser un anneau",
       turn: "Faire tourner les pièces sélectionnées autour de l'axe de cet anneau",
-      turnSteps: "Les faire tourner par pas de 15°",
+      turnSteps: "Les faire tourner par pas",
+      dragHandle: "Faire glisser une flèche ou un carré",
+      slide: "Déplacer les pièces sélectionnées le long de cet axe, ou dans ce plan",
+      clickStep: "Clic sur une étape",
+      goToStep: "Montrer le modèle tel qu'il est à cette étape",
+      dragToStep: "Faire glisser une pièce sur une étape",
+      moveToStep: "L'ajouter plutôt à cette étape",
       treeToggle: "Fermer le groupe, ou l'ouvrir",
       treeRename: "Renommer le groupe",
       dragTab: "Glisser un onglet",

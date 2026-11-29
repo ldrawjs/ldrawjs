@@ -22,20 +22,40 @@ the list of what it cannot do yet is further down, and it is not short.
   ("brick 2x4" and "brick 2 x 4" both work) or by keyword, and filter by
   category. Printed parts, stickers and aliases are hidden until asked for.
 - **Building.** Drag a part out of the catalog into the 3D view and let go
-  to place it. Over other parts it goes onto their studs: its own stud holes
-  are pulled onto the nearest free studs on the face under the cursor, and
-  the same when a part already in the model is dragged. Elsewhere it lands on
-  the grid, on top of whatever is under it. **Edit → Snap** sets how fine
-  that grid is, from a whole stud down to a single LDraw unit, and has **Snap
-  to Studs** to turn the pull of the studs off; the `A` `D` keys go by the
-  grid alone.
+  to place it. Over other parts it goes onto their studs: it is held against
+  the face under the cursor, on top of a part, on its side or underneath, and
+  pulled onto the nearest studs there that are free, and it stays on them
+  until the cursor has clearly moved away. A part that does not fit the way
+  it is held is turned until it does: an upright brick held against a stud
+  on the side of another is laid on its back, and a brick dragged onto one
+  that lies at an angle swivels to sit on all its studs. The same goes for a
+  part already in the model that is dragged. Elsewhere a part lands on the
+  grid, on top of whatever is under it; a part out of the catalog takes the
+  way round of the part it is held over. **Edit → Snap** sets how fine the
+  grid is, from a whole stud down to a single LDraw unit, and has **Snap to
+  Studs** to turn the pull of the studs off.
 - **Editing.** Drag parts around, select with a click or a dragged rectangle,
-  turn, tip, duplicate, delete. Everything can be undone.
-- **Turning by hand.** A second click on a selected part brings out three
-  rings around it, one for each axis; dragging a ring turns the selection
-  about that axis, by any angle, or in steps of 15° with Shift held. While the
-  rings are out the parts cannot be dragged about, and another click puts the
-  rings away again.
+  turn, tip, duplicate, delete. Everything can be undone. A part that is
+  dragged goes whole steps of the grid from where it was, so one that was put
+  off the grid on purpose stays as far off it.
+- **Moving by hand.** A selected part has three arrows and three squares at
+  its middle. Dragging an arrow moves the selection along that axis and no
+  other; dragging a square moves it in the plane of two. Across the floor
+  they go by the snap step, up and down by **Edit → Height Step**: a brick,
+  a plate, half a plate, or one unit. The `W` `S` keys go by the same.
+- **Turning by hand.** A second click on a selected part swaps the arrows
+  for three rings, one for each axis; dragging a ring turns the selection
+  about that axis, by any angle, or with Shift held in steps of **Edit →
+  Rotation Step**, from 5° to 90°. While the rings are out the parts cannot
+  be dragged about, and another click brings the arrows back.
+- **Building steps.** A model can be built in steps, as its instructions
+  would show it. **View → Steps**, the `[` and `]` keys, and the buttons that
+  appear over the 3D view once a model has steps go from one step to the
+  next; the model is shown as it is at that step, and what is added is added
+  in it. Steps are made and removed there too, and the selected parts moved
+  a step earlier or later. **Window → Timeline** lists the steps with the
+  parts of each; a part is dragged onto another step to be added there. Steps
+  are saved in the model file as other LDraw tools write them.
 - **Groups.** Group parts to keep them together: a click on one selects them
   all. Groups can hold groups, can be named, and are saved in the model file
   the way LeoCAD writes them.
@@ -93,9 +113,10 @@ the list of what it cannot do yet is further down, and it is not short.
 |---|---|
 | Drag a part from the catalog | Place it in the model where it is let go. |
 | Left click | Select a part. Shift adds or removes. |
-| Left click on a selected part | Bring out the rings that turn the selection, or put them away. |
+| Left click on a selected part | Swap the arrows that move the selection for the rings that turn it, or back. |
 | Left drag on a part | Move it, along with the rest of the selection. Not while the rings are out. |
-| Left drag on a ring | Turn the selection about that ring's axis. With Shift, in steps of 15°. |
+| Left drag on an arrow or a square | Move the selection along that axis, or in that plane. |
+| Left drag on a ring | Turn the selection about that ring's axis. With Shift, in steps. |
 | Left drag on empty space | Select with a rectangle. |
 | Right click | Open the menu for the selection, or for the part under the cursor. |
 | Right drag | Turn the camera. |
@@ -108,7 +129,7 @@ the list of what it cannot do yet is further down, and it is not short.
 | `←` `→` | Turn a quarter turn, the selection or the part being placed. |
 | `↑` `↓` | Tip a quarter turn. |
 | `A` `D` | Move the selection one snap step to the left or right, as seen on screen, along whichever axis of the floor runs most nearly across it. Turn the view to move along the other. |
-| `W` `S`, or `PageUp` `PageDown` | Move the selection up or down by the height of a plate. |
+| `W` `S`, or `PageUp` `PageDown` | Move the selection up or down one height step. |
 | `W` `A` `S` `D`, nothing selected | Move the floor, and the model with it, the same way: `A` `D` to the left or right along that axis, `W` `S` up or down. |
 | `Ctrl/Cmd + Z`, with `Shift` | Undo, redo. |
 | `Ctrl/Cmd + D` | Duplicate. |
@@ -116,6 +137,7 @@ the list of what it cannot do yet is further down, and it is not short.
 | `Ctrl/Cmd + A` | Select everything. |
 | `Ctrl/Cmd + O`, `Ctrl/Cmd + S` | Open, save. With `Shift`, save as. |
 | `Ctrl/Cmd + E` | Export an image of the model. |
+| `[` `]`, with `Shift` | Go to the previous or the next building step; to the first or the last. |
 | `Delete` | Delete the selection. |
 | `Esc` | Cancel a drag, put the rings away, or clear the selection. |
 | `F1` | Show the help page, or close it. |
@@ -133,10 +155,9 @@ mouse, and the rest of the interface.
   free studs on the face it is held over, whatever else is in the way: a
   bracket dropped in the middle of a plate has its hanging plate inside the
   plate. Pins, axles, clips and hinges do not connect at all, and a part that
-  has no connection data lands by its box and the grid. A stud does not go
-  into the tube under a brick either, which would put the brick half a stud
-  off: the parts library knows those places, and the editor does not use
-  them yet.
+  has no connection data lands by its box and the grid. The arrows, the keys
+  and the properties panel move a part exactly as far as they are told, with
+  no pull from studs.
 - **Placing needs a mouse or a pen.** Parts are dragged out of the catalog;
   there is no way to place one from the keyboard or with a finger.
 - **Pictures are drawn, not ray-traced.** The exporter lights the model as a
@@ -145,15 +166,18 @@ mouse, and the rest of the interface.
   Depth of field is a blur laid over the finished drawing: a blurred part far
   from the camera keeps a sharp outline against the background, and the
   shadow on the ground is never blurred.
-- **No sub-models, building steps or instructions.** An `.mpd` file with
-  sub-models opens as one flat model. To protect the original, such a file is
-  never saved over itself.
+- **No sub-models or instructions.** An `.mpd` file with sub-models opens as
+  one flat model, the steps inside its sub-models lost. To protect the
+  original, such a file is never saved over itself. Steps are for looking at
+  and building in: there are no pictures of them, no parts lists, and a part
+  cannot be taken away again at a later step.
 - **No Studio `.io` files.** Export the model as LDraw first. The `.ldr`
   that Studio writes in its own dialect (lines of type 11) does open.
 - **No touch support** for editing; a finger only moves the camera.
 - **Turning from the keyboard and the Edit menu is in quarter turns only.** Other
   angles come from the rings, or can be typed in the properties panel. The
-  step the rings turn by with Shift is fixed at 15°.
+  arrows and rings follow the axes of the model, not those of a part that
+  has been turned.
 - **Large models are untested.** A grid of 2,000 identical bricks runs
   smoothly; models with many different parts have not been measured.
 
