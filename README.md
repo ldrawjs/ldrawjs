@@ -133,7 +133,10 @@ mouse, and the rest of the interface.
   free studs on the face it is held over, whatever else is in the way: a
   bracket dropped in the middle of a plate has its hanging plate inside the
   plate. Pins, axles, clips and hinges do not connect at all, and a part that
-  has no connection data lands by its box and the grid.
+  has no connection data lands by its box and the grid. A stud does not go
+  into the tube under a brick either, which would put the brick half a stud
+  off: the parts library knows those places, and the editor does not use
+  them yet.
 - **Placing needs a mouse or a pen.** Parts are dragged out of the catalog;
   there is no way to place one from the keyboard or with a finger.
 - **Pictures are drawn, not ray-traced.** The exporter lights the model as a
@@ -239,7 +242,8 @@ licensed by the Jessiman Estate.
 
 Where parts join comes from the
 [LDCad Shadow Library](https://github.com/RolandMelkert/LDCadShadowLibrary),
-by Roland Melkert and its contributors, which is licensed under
+by Roland Melkert and its contributors, with a few additions made in
+[ldrawjs-utils](https://github.com/ldrawjs/ldrawjs-utils), which is licensed under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app
 loads that data from the parts library and does not contain it.
 

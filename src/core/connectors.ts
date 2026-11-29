@@ -9,7 +9,8 @@
  * studs and holes met theirs?
  *
  * Everything is in LDraw space: LDU, -Y up. Pins, axles, clips and hinges are
- * in the files too, and are not used yet.
+ * in the files too, and are not used yet. Nor are the holes inside the tubes
+ * under a part (`"tube": true`), though a stud fits in one: see `studKind`.
  */
 
 import { add, rotate, subtract, type PointXZ } from "./geometry";
@@ -58,6 +59,13 @@ const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
 function studKind(connector: Record<string, unknown>): boolean | null {
   // A shape that lies half to each side of its position is a pin or a hole for one.
   if (connector.kind !== "cyl" || connector.center === true) return null;
+  // The hole inside a tube puts a part half a stud off from where its
+  // ordinary holes would. With places chosen by nearness alone, half of all
+  // the places a brick is held over another would be such ones, which is not
+  // what is meant nearly as often. They wait for a way of choosing that
+  // counts how many studs a place seats. Such a hole is also written from
+  // its closed end, which nothing here allows for yet.
+  if (connector.tube === true) return null;
   const sections = connector.secs;
   if (!Array.isArray(sections) || sections.length === 0) return null;
   const first: unknown = sections[0];

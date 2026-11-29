@@ -87,6 +87,17 @@ describe("the studs of a part", () => {
     expect(technic.every((point) => point.direction.join() === UP.join())).toBe(true);
   });
 
+  it("leave out the hole inside a tube under the part", () => {
+    // A 2 x 4 brick as the library has it since the tubes were added: three of them between the eight holes.
+    const withTubes = {
+      connectors: [
+        ...BRICK_2X4.connectors,
+        { caps: "A", gender: "F", grid: [3, 1, 20, 0], kind: "cyl", ori: [1, 0, 0, 0, -1, 0, 0, 0, -1], pos: [-20, 4, 0], secs: [["R", 6, 20]], tube: true },
+      ],
+    };
+    expect(parseStuds(withTubes)).toEqual(parseStuds(BRICK_2X4));
+  });
+
   it("are none for a file that is missing, empty or not what it should be", () => {
     for (const file of [null, undefined, "x", 3, {}, { connectors: "none" }, { part: "x", connectors: [] }]) {
       expect(parseStuds(file)).toEqual([]);
