@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/ldrawjs/ldrawjs/compare/studio-v0.6.0...studio-v0.6.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* google tag ([ad1bfc8](https://github.com/ldrawjs/ldrawjs/commit/ad1bfc8bad40f4e795dbd1ee919082c18f8d047f))
+
 ## [0.6.0](https://github.com/ldrawjs/ldrawjs/compare/studio-v0.5.1...studio-v0.6.0) (2026-11-29)
 
 
