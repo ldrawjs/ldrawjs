@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/ldrawjs/ldrawjs/compare/studio-v0.5.0...studio-v0.5.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* match Ctrl and Cmd shortcuts by the letter the key types (closes [#17](https://github.com/ldrawjs/ldrawjs/issues/17)) ([14e57af](https://github.com/ldrawjs/ldrawjs/commit/14e57af441266e71d22c13f4128c76aaf3a8e86c))
+
 ## [0.5.0](https://github.com/ldrawjs/ldrawjs/compare/studio-v0.4.0...studio-v0.5.0) (2026-11-29)
 
 
