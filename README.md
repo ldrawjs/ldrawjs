@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./ldrawjs.svg" width="100">
+</p>
+
 # ldrawjs
 
 A brick model editor that runs in the browser, built on the open
