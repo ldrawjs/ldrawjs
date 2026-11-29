@@ -114,6 +114,25 @@ test reads as a broken promise rather than a function name.
 What happens in the 3D view and in file dialogs is checked by hand. If your
 change touches those, say in the pull request what you tried.
 
+## Commit messages
+
+Commits on `main` are what the next version number and the changelog are made
+from, so they follow [Conventional Commits](https://www.conventionalcommits.org):
+
+- `feat: ...` for something a user can now do. Raises the minor version.
+- `fix: ...` for something that was wrong and is right now. Raises the patch
+  version.
+- `feat!: ...`, or a `BREAKING CHANGE:` line in the body, for a change that
+  breaks something a user relied on. Below 1.0.0 this raises the minor
+  version; from 1.0.0 on, the major.
+- `docs:`, `refactor:`, `test:`, `chore:`, `ci:` and the like for changes a
+  user does not see. They are not listed in the changelog and do not make a
+  release by themselves.
+
+A pull request that is squashed takes its title as the commit message, so the
+title follows the same form. The version in `package.json` and `CHANGELOG.md`
+are written by the release pull request: do not edit them by hand.
+
 ## Pull requests
 
 - Keep a pull request to one subject. Two unrelated fixes are two pull

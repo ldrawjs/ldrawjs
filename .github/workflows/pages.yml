@@ -1,14 +1,29 @@
-# Checks every change, and publishes the app to GitHub Pages when the change
-# lands on main.
+# Checks every change, keeps the pull request for the next release up to date,
+# and publishes the app to GitHub Pages when a release is made.
 #
-# One-time setup in the repository: Settings > Pages > Source: "GitHub Actions".
-name: Build and deploy
+# The site is published when a release is, not on every push: what the site
+# runs is then exactly a version that has a number, the one its About page
+# shows.
+#
+# How a release happens: release-please reads the commits that reach main
+# (Conventional Commits: "feat: ...", "fix: ...") and keeps one pull request
+# open that raises the version in package.json and writes CHANGELOG.md.
+# Merging that pull request is the release: it is tagged, and this workflow,
+# running for that merge, publishes the site.
+#
+# One-time setup in the repository:
+#   Settings > Pages > Source: "GitHub Actions".
+#   Settings > Actions > General > Workflow permissions:
+#     "Allow GitHub Actions to create and approve pull requests".
+name: Build, release and deploy
 
 on:
   push:
     branches: [main]
   pull_request:
-  # Lets the site be republished by hand from the Actions tab.
+  # Publishes main as it stands, by hand from the Actions tab, without a
+  # release. For a site that has to be put back up; main may be ahead of the
+  # last version that has a number.
   workflow_dispatch:
 
 permissions:
@@ -37,15 +52,47 @@ jobs:
       # Type-checks, then builds into dist/.
       - run: npm run build
 
+      # Kept for the deploy job, which uses it only if this push is a release.
       - name: Upload the site
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
-  deploy:
-    if: github.event_name != 'pull_request'
+  release:
+    # Only what has passed the checks is released.
     needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      # "true" on the push that merged the release pull request, and only then.
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  deploy:
+    needs: [build, release]
+    # The release job is skipped when the workflow is run by hand; without
+    # `!cancelled()` that alone would skip this job too.
+    #
+    # The tag a release makes cannot start a workflow of its own (GitHub does
+    # not let the token of one workflow set off another), which is why
+    # publishing is a job of this workflow and not one that waits for a tag.
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.build.result == 'success' &&
+        (github.event_name == 'workflow_dispatch' || needs.release.outputs.created == 'true')
+      }}
     runs-on: ubuntu-latest
     permissions:
       pages: write

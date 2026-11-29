@@ -166,8 +166,14 @@ npm run build      # type-check, then build into dist/
 npm run preview    # serve the built app locally
 ```
 
-Every push and pull request is type-checked, tested and built. Changes that
-reach `main` are published to GitHub Pages automatically; see
+Every push and pull request is type-checked, tested and built.
+
+The site is published when a release is made, not on every push.
+[release-please](https://github.com/googleapis/release-please) reads the
+commits that reach `main` and keeps one pull request open that raises the
+version and writes `CHANGELOG.md`; merging that pull request tags the release
+and publishes it to GitHub Pages. **Help → About** in the app shows the
+version that is running. See
 [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how the code is organised and
