@@ -15,7 +15,7 @@ import {
 } from "../core";
 import { createEditor, type Editor } from "./editor";
 import { handleKey } from "./keyboard";
-import { editMenu, fileMenu, helpMenu, selectionMenu, type MenuItem } from "./menu";
+import { editMenu, fileMenu, helpMenu, isCommand, isSubmenu, selectionMenu, type MenuItem } from "./menu";
 
 /** A catalog with two parts, one of which used to go by another id. */
 const catalog = parseCatalog({
@@ -164,7 +164,7 @@ describe("editing the selection", () => {
     dispose();
   });
 
-  it("nudges by the grid step, in the direction the user sees", () => {
+  it("nudges by the snap step, in the direction the user sees", () => {
     const { editor, document, dispose } = setup();
     const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
     editor.select([a.id], "replace");
@@ -184,8 +184,8 @@ describe("editing the selection", () => {
     editor.nudge("forward");
     expect(position()).toEqual([0, -24, -20]);
 
-    // A finer grid makes smaller steps; up and down always move by a plate.
-    editor.setGridStep(5);
+    // A finer snap makes smaller steps; up and down always move by a plate.
+    editor.setSnapStep(5);
     editor.nudge("back");
     expect(position()).toEqual([0, -24, -15]);
     editor.nudge("up");
@@ -514,13 +514,13 @@ describe("the editor's signals", () => {
 
   it("keep interface state apart from the document", () => {
     const { editor, document, dispose } = setup();
-    expect(editor.gridStep()).toBe(20);
+    expect(editor.snapStep()).toBe(20);
 
-    editor.setGridStep(5);
+    editor.setSnapStep(5);
     editor.setRenderer("WebGPU");
     editor.setMessage("Could not load part 3001");
     flush();
-    expect(editor.gridStep()).toBe(5);
+    expect(editor.snapStep()).toBe(5);
     expect(editor.renderer()).toBe("WebGPU");
     expect(editor.message()).toBe("Could not load part 3001");
     expect(document.parts).toEqual([]);
@@ -671,7 +671,7 @@ describe("groups", () => {
     const menu = () =>
       Object.fromEntries(
         selectionMenu(editor)
-          .filter((item): item is Exclude<MenuItem, "separator"> => item !== "separator")
+          .filter(isCommand)
           .map((item) => [item.label, item]),
       );
 
@@ -705,9 +705,11 @@ describe("groups", () => {
 });
 
 describe("the menus of the top bar", () => {
-  type Entry = Exclude<MenuItem, "separator">;
-  const entries = (items: MenuItem[]) => items.filter((item): item is Entry => item !== "separator");
-  const entry = (items: MenuItem[], label: string) => entries(items).find((item) => item.label === label)!;
+  const entries = (items: readonly MenuItem[]) => items.filter(isCommand);
+  const entry = (items: readonly MenuItem[], label: string) => entries(items).find((item) => item.label === label)!;
+  /** The lines of the submenu a menu has under a label. */
+  const submenu = (items: readonly MenuItem[], label: string) =>
+    items.filter(isSubmenu).find((item) => item.label === label)!.items;
 
   it("File runs the file actions", () => {
     const calls: string[] = [];
@@ -753,6 +755,33 @@ describe("the menus of the top bar", () => {
     expect(document.groups).toHaveLength(1);
     expect(entries(selectionMenu(editor)).some((item) => item.label === "Rename")).toBe(true);
     expect(entries(editMenu(editor)).some((item) => item.label === "Rename")).toBe(false);
+    dispose();
+  });
+
+  it("Edit sets the step that parts move and snap by, and ticks the one in force", () => {
+    const { editor, document, dispose } = setup();
+    lookFrom(editor, FRONT);
+    const snap = () => submenu(editMenu(editor), "Snap");
+    const ticked = () => entries(snap()).filter((item) => item.checked).map((item) => item.label);
+
+    expect(entries(snap()).map((item) => [item.label, item.detail])).toEqual([
+      ["1 Stud", "20 LDU"],
+      ["1/2 Stud", "10 LDU"],
+      ["1/4 Stud", "5 LDU"],
+      ["Fine", "1 LDU"],
+    ]);
+    expect(ticked()).toEqual(["1 Stud"]);
+
+    entry(snap(), "1/2 Stud").run();
+    flush();
+    expect(editor.snapStep()).toBe(10);
+    expect(ticked()).toEqual(["1/2 Stud"]);
+
+    // What was chosen is what a nudge goes by.
+    const a = document.addPart({ part: "3001", color: 4, position: [0, -24, 0] });
+    editor.select([a.id], "replace");
+    editor.nudge("right");
+    expect(document.parts[0]!.position).toEqual([10, -24, 0]);
     dispose();
   });
 

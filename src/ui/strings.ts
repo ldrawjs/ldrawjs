@@ -26,18 +26,30 @@ export const strings = {
       turnRight: "Turn Right",
     },
     view: {
+      colorMode: "Color Mode",
       colorModes: {
-        light: "Light Mode",
-        dark: "Dark Mode",
-        system: "System Mode",
+        light: "Light",
+        dark: "Dark",
+        system: "System",
       },
     },
     help: {
       shortcuts: "Keyboard and Mouse",
       about: "About ldrawjs studio",
     },
-    grid: "Grid",
-    gridStepUnit: "LDU",
+  },
+
+  /** The step that parts move and snap by across the floor. */
+  snap: {
+    title: "Snap",
+    /** By the size of the step in LDU: 20 is one stud. */
+    steps: {
+      20: "1 Stud",
+      10: "1/2 Stud",
+      5: "1/4 Stud",
+      1: "Fine",
+    },
+    unit: "LDU",
   },
 
   docks: {
@@ -174,7 +186,7 @@ export const strings = {
       cancel: "Stop placing, cancel a drag, or clear the selection",
       turn: "Turn the selection, or the part being placed",
       tip: "Tip it away, or towards you",
-      move: "Move the selection one grid step. With nothing selected, slide the floor",
+      move: "Move the selection one snap step. With nothing selected, slide the floor",
       lift: "Move the selection up or down one plate",
       help: "Show this page, or close it",
     },
@@ -226,7 +238,6 @@ export const strings = {
   status: {
     parts: "Parts",
     selected: "Selected",
-    grid: "Grid",
     renderer: "Renderer",
     placing: "Click to place",
     placingStop: "Esc to stop",

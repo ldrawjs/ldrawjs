@@ -425,7 +425,6 @@ body {
 }
 
 .menu-title:focus-visible,
-.top-bar-field select:focus-visible,
 .search-field:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -440,24 +439,6 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.top-bar-field {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-muted);
-}
-
-.top-bar-field select {
-  height: 22px;
-  padding: 0 4px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface-raised);
-  color: var(--text);
-  font: inherit;
 }
 
 /* ---- Panels -------------------------------------------------------------- */
@@ -944,8 +925,10 @@ button.swatch.selected {
   cursor: default;
 }
 
+/* A line whose submenu is out stays lit, wherever the cursor has gone. */
 .context-menu button:hover:not(:disabled),
-.context-menu button:focus-visible {
+.context-menu button:focus-visible,
+.context-menu button.open {
   background: var(--accent);
   color: var(--accent-text);
   outline: none;
@@ -974,13 +957,16 @@ button.swatch.selected {
   gap: 6px;
 }
 
-.context-menu kbd {
+.context-menu kbd,
+.context-menu .menu-detail,
+.context-menu .menu-arrow {
   color: var(--text-muted);
   font: inherit;
 }
 
-.context-menu button:hover:not(:disabled) kbd,
-.context-menu button:focus-visible kbd {
+.context-menu button:hover:not(:disabled) > *,
+.context-menu button:focus-visible > *,
+.context-menu button.open > * {
   color: inherit;
 }
 

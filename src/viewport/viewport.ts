@@ -228,7 +228,7 @@ export class Viewport {
   #disposed = false;
 
   #placement: Placement | null = null;
-  #gridStep = 20;
+  #snapStep = 20;
   /** The surfaces a click can land on; rebuilt when the model changes. */
   #pickables: Mesh[] | null = null;
   #gesture: Gesture | null = null;
@@ -339,8 +339,8 @@ export class Viewport {
   }
 
   /** The horizontal distance, in LDU, that parts snap to. */
-  setGridStep(step: number): void {
-    this.#gridStep = step;
+  setSnapStep(step: number): void {
+    this.#snapStep = step;
   }
 
   /**
@@ -876,7 +876,7 @@ export class Viewport {
     const reach = (GRID_STUDS / 2) * 20;
     if (Math.abs(cursor.x) > reach || Math.abs(cursor.z) > reach) return null;
 
-    const origin = snapToGrid(cursor, box, this.#gridStep, grab);
+    const origin = snapToGrid(cursor, box, this.#snapStep, grab);
     // The highest part under the box, if there is any; otherwise the floor.
     let height: number | null = null;
     for (const point of supportPoints(origin, box)) {

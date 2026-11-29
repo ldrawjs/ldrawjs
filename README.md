@@ -18,7 +18,9 @@ the list of what it cannot do yet is further down, and it is not short.
   ("brick 2x4" and "brick 2 x 4" both work) or by keyword, and filter by
   category. Printed parts, stickers and aliases are hidden until asked for.
 - **Building.** Pick a part and click to place it. It lands on the grid, on
-  top of whatever is under the cursor.
+  top of whatever is under the cursor. **Edit → Snap** sets how fine that
+  grid is, from a whole stud down to a single LDraw unit; placing, dragging
+  and the `W` `A` `S` `D` keys all go by it.
 - **Editing.** Drag parts around, select with a click or a dragged rectangle,
   turn, tip, duplicate, delete. Everything can be undone.
 - **Groups.** Group parts to keep them together: a click on one selects them
@@ -30,8 +32,8 @@ the list of what it cannot do yet is further down, and it is not short.
   editing commands at the cursor. **Help → About** says which version is
   running.
 - **Light and dark.** The app follows the system's colour scheme. The
-  **View** menu sets it to light or dark instead, and the browser remembers
-  the choice.
+  **View → Color Mode** sets it to light or dark instead, and the browser
+  remembers the choice.
 - **Colours.** The LDraw palette of 320 colours, grouped and searchable. A
   click paints the selected parts.
 - **Files.** Opens and saves LDraw models (`.ldr`, `.mpd`), so models move
@@ -64,7 +66,7 @@ the list of what it cannot do yet is further down, and it is not short.
 |---|---|
 | `←` `→` | Turn a quarter turn, the selection or the part being placed. |
 | `↑` `↓` | Tip a quarter turn. |
-| `W` `A` `S` `D` | Move the selection one grid step, as seen on screen. With nothing selected, slide the floor. |
+| `W` `A` `S` `D` | Move the selection one snap step, as seen on screen. With nothing selected, slide the floor. |
 | `PageUp` `PageDown` | Move up or down by the height of a plate. |
 | `Ctrl/Cmd + Z`, with `Shift` | Undo, redo. |
 | `Ctrl/Cmd + D` | Duplicate. |

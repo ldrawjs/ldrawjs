@@ -53,7 +53,7 @@ const PartProperties: Component<{ part: PartInstance }> = (props) => {
             label="X"
             description={`${t.position} X`}
             value={props.part.position[0]}
-            step={editor.gridStep()}
+            step={editor.snapStep()}
             onCommit={(value) => setCoordinate(0, value)}
           />
           <NumberField
@@ -67,7 +67,7 @@ const PartProperties: Component<{ part: PartInstance }> = (props) => {
             label="Z"
             description={`${t.position} Z`}
             value={props.part.position[2]}
-            step={editor.gridStep()}
+            step={editor.snapStep()}
             onCommit={(value) => setCoordinate(2, value)}
           />
         </div>

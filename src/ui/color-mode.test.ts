@@ -2,7 +2,7 @@ import { createRoot, flush } from "solid-js";
 import { describe, expect, it } from "vitest";
 
 import { createColorMode, parseColorMode, type ColorModeControl } from "./color-mode";
-import { viewMenu, type MenuItem } from "./menu";
+import { isCommand, isSubmenu, viewMenu } from "./menu";
 
 /** Stands in for the browser's storage, which Node does not have. Returns what was stored. */
 function remember(): Map<string, string> {
@@ -59,9 +59,6 @@ describe("the colour mode", () => {
 });
 
 describe("the View menu", () => {
-  type Entry = Exclude<MenuItem, "separator">;
-  const entries = (items: MenuItem[]) => items.filter((item): item is Entry => item !== "separator");
-
   /** A colour mode that only remembers what it was set to. */
   function fake(start: "light" | "dark" | "system") {
     let now = start;
@@ -69,25 +66,32 @@ describe("the View menu", () => {
     return control;
   }
 
+  /** The lines of the Color Mode submenu. */
+  const modes = (colorMode: ColorModeControl) =>
+    viewMenu(colorMode)
+      .filter(isSubmenu)
+      .find((item) => item.label === "Color Mode")!
+      .items.filter(isCommand);
+
   it("ticks the mode in force, and only that one", () => {
     const colorMode = fake("system");
     const ticked = () =>
-      entries(viewMenu(colorMode))
+      modes(colorMode)
         .filter((item) => item.checked)
         .map((item) => item.label);
-    expect(ticked()).toEqual(["System Mode"]);
+    expect(ticked()).toEqual(["System"]);
 
-    entries(viewMenu(colorMode)).find((item) => item.label === "Dark Mode")!.run();
+    modes(colorMode).find((item) => item.label === "Dark")!.run();
     expect(colorMode.current()).toBe("dark");
-    expect(ticked()).toEqual(["Dark Mode"]);
+    expect(ticked()).toEqual(["Dark"]);
 
-    entries(viewMenu(colorMode)).find((item) => item.label === "Light Mode")!.run();
-    expect(ticked()).toEqual(["Light Mode"]);
+    modes(colorMode).find((item) => item.label === "Light")!.run();
+    expect(ticked()).toEqual(["Light"]);
   });
 
   it("offers light, dark and the system's own, as a choice of one", () => {
-    const items = entries(viewMenu(fake("light")));
-    expect(items.map((item) => item.label)).toEqual(["Light Mode", "Dark Mode", "System Mode"]);
+    const items = modes(fake("light"));
+    expect(items.map((item) => item.label)).toEqual(["Light", "Dark", "System"]);
     expect(items.every((item) => item.radio && item.enabled)).toBe(true);
   });
 });

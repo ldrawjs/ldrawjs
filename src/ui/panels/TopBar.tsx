@@ -1,7 +1,7 @@
 import { For, useContext, type Component } from "solid-js";
 
 import { ColorModeContext } from "../color-mode";
-import { EditorContext, GRID_STEPS, type GridStep } from "../editor";
+import { EditorContext } from "../editor";
 import { FilesContext } from "../files";
 import { editMenu, fileMenu, helpMenu, MenuContext, viewMenu, windowMenu, type MenuItem } from "../menu";
 import { strings } from "../strings";
@@ -13,7 +13,7 @@ type MenuId = (typeof MENUS)[number];
 
 /**
  * The bar along the top: the app's menus, as in a desktop application, and
- * beside them the grid step and the name of the model.
+ * beside them the name of the model.
  *
  * A click on a title drops its menu; while one is down, moving to another
  * title drops that one instead, and so do the left and right arrows.
@@ -80,22 +80,6 @@ export const TopBar: Component = () => {
         {editor.modelName()}
         {editor.modified() ? ` (${strings.files.modified})` : ""}
       </span>
-
-      <label class="top-bar-field">
-        <span>{t.grid}</span>
-        <select
-          value={String(editor.gridStep())}
-          onChange={(event) => editor.setGridStep(Number(event.currentTarget.value) as GridStep)}
-        >
-          <For each={GRID_STEPS}>
-            {(step) => (
-              <option value={String(step)}>
-                {step} {t.gridStepUnit}
-              </option>
-            )}
-          </For>
-        </select>
-      </label>
     </header>
   );
 };

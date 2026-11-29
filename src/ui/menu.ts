@@ -2,26 +2,44 @@ import { createContext } from "solid-js";
 
 import { COLOR_MODES, type ColorModeControl } from "./color-mode";
 import { PANELS } from "./docks";
-import type { Editor } from "./editor";
+import { SNAP_STEPS, type Editor } from "./editor";
 import type { FileActions } from "./files";
 import { keyOf } from "./keyboard";
 import { strings } from "./strings";
 import { PANEL_TITLES, type Workspace } from "./workspace";
 
+/** A line of a menu that does something when it is chosen. */
+export interface MenuCommand {
+  readonly label: string;
+  /** The keys that do the same, as shown beside the label. */
+  readonly shortcut?: string;
+  /** Something more to say of the line, shown where the keys would be: the size of a step, say. */
+  readonly detail?: string;
+  readonly enabled: boolean;
+  /** For something that is on or off: a tick is shown when it is on. */
+  readonly checked?: boolean;
+  /** For one of several of which exactly one is on: choosing it turns the others off. */
+  readonly radio?: boolean;
+  readonly run: () => void;
+}
+
+/** A line of a menu that opens a further menu beside it. That one has no submenus of its own. */
+export interface Submenu {
+  readonly label: string;
+  readonly enabled: boolean;
+  readonly items: readonly (MenuCommand | "separator")[];
+}
+
 /** One line of a menu, or a line drawn between two of them. */
-export type MenuItem =
-  | {
-      readonly label: string;
-      /** The keys that do the same, as shown beside the label. */
-      readonly shortcut?: string;
-      readonly enabled: boolean;
-      /** For something that is on or off: a tick is shown when it is on. */
-      readonly checked?: boolean;
-      /** For one of several of which exactly one is on: choosing it turns the others off. */
-      readonly radio?: boolean;
-      readonly run: () => void;
-    }
-  | "separator";
+export type MenuItem = MenuCommand | Submenu | "separator";
+
+export function isSubmenu(item: MenuItem): item is Submenu {
+  return item !== "separator" && "items" in item;
+}
+
+export function isCommand(item: MenuItem): item is MenuCommand {
+  return item !== "separator" && "run" in item;
+}
 
 /** A menu to show at a point of the window. */
 export interface MenuRequest {
@@ -89,7 +107,27 @@ export function fileMenu(files: FileActions): MenuItem[] {
   ];
 }
 
-/** The Edit menu: undo and redo, turning, and what the menu at the cursor has for the selection. */
+/** How far apart the places are that parts snap to: a submenu, with the step in force ticked. */
+function snapMenu(editor: Editor): Submenu {
+  const t = strings.snap;
+  return {
+    label: t.title,
+    enabled: true,
+    items: SNAP_STEPS.map((step) => ({
+      label: t.steps[step],
+      detail: `${step} ${t.unit}`,
+      enabled: true,
+      checked: editor.snapStep() === step,
+      radio: true,
+      run: () => editor.setSnapStep(step),
+    })),
+  };
+}
+
+/**
+ * The Edit menu: undo and redo, turning, what the menu at the cursor has for
+ * the selection, and the step that moving and placing go by.
+ */
 export function editMenu(editor: Editor): MenuItem[] {
   const t = strings.topBar.edit;
   const document = editor.document;
@@ -103,18 +141,30 @@ export function editMenu(editor: Editor): MenuItem[] {
     { label: t.turnRight, shortcut: keyOf("turn", 1), enabled: canTurn, run: () => editor.turn(-1) },
     "separator",
     ...selectionItems(editor),
+    "separator",
+    snapMenu(editor),
   ];
 }
 
-/** The View menu: light or dark, or whichever the system is set to. The one in force is ticked. */
-export function viewMenu(colorMode: ColorModeControl): MenuItem[] {
-  return COLOR_MODES.map((mode) => ({
-    label: strings.topBar.view.colorModes[mode],
+/** Light or dark, or whichever the system is set to: a submenu, with the one in force ticked. */
+function colorModeMenu(colorMode: ColorModeControl): Submenu {
+  const t = strings.topBar.view;
+  return {
+    label: t.colorMode,
     enabled: true,
-    checked: colorMode.current() === mode,
-    radio: true,
-    run: () => colorMode.set(mode),
-  }));
+    items: COLOR_MODES.map((mode) => ({
+      label: t.colorModes[mode],
+      enabled: true,
+      checked: colorMode.current() === mode,
+      radio: true,
+      run: () => colorMode.set(mode),
+    })),
+  };
+}
+
+/** The View menu: how the app is drawn. */
+export function viewMenu(colorMode: ColorModeControl): MenuItem[] {
+  return [colorModeMenu(colorMode)];
 }
 
 /** The Help menu. */

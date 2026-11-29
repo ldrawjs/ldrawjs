@@ -30,9 +30,9 @@ import { multiply } from "../core/geometry";
 import { groupParts } from "../core/groups";
 import { strings } from "./strings";
 
-/** Horizontal grid steps, in LDU. 20 is one stud. */
-export const GRID_STEPS = [20, 10, 5, 1] as const;
-export type GridStep = (typeof GRID_STEPS)[number];
+/** The steps parts can be made to move and snap by across the floor, in LDU. 20 is one stud. */
+export const SNAP_STEPS = [20, 10, 5, 1] as const;
+export type SnapStep = (typeof SNAP_STEPS)[number];
 
 /** The colour parts are placed in until the user picks another: red. */
 const DEFAULT_COLOR = 4;
@@ -98,8 +98,9 @@ export interface Editor {
   readonly modified: Accessor<boolean>;
 
   /** Interface state: not saved with the model, not undoable. */
-  readonly gridStep: Accessor<GridStep>;
-  setGridStep(step: GridStep): void;
+  /** How far apart the places are that a part can be put down in, or moved to, across the floor. */
+  readonly snapStep: Accessor<SnapStep>;
+  setSnapStep(step: SnapStep): void;
   /**
    * The part chosen in the catalog. While there is one, the 3D view is
    * placing it: it follows the cursor and every click drops a copy.
@@ -182,7 +183,7 @@ export interface Editor {
   renameGroup(group: string, name: string): void;
   /** Moves the selected parts by an amount (LDU). */
   moveBy(delta: Vec3): void;
-  /** Moves the selected parts one grid step, in a direction as seen on screen. */
+  /** Moves the selected parts one snap step, in a direction as seen on screen. */
   nudge(direction: Nudge): void;
   /**
    * Slides the floor, and the model with it, one step across the screen. No
@@ -236,7 +237,7 @@ export function createEditor(document: EditorDocument, library: Library): Editor
   const [canRedo, setCanRedo] = createSignal(document.canRedo);
   const [modelName, setModelName] = createSignal(document.name);
   const [modified, setModified] = createSignal(document.isModified);
-  const [gridStep, setGridStep] = createSignal<GridStep>(20);
+  const [snapStep, setSnapStep] = createSignal<SnapStep>(20);
   const [pickedPart, setPickedPart] = createSignal<CatalogPart | null>(null);
   const [currentColor, setCurrentColor] = createSignal(DEFAULT_COLOR);
   const [placementRotation, setPlacementRotation] = createSignal<Matrix3>(IDENTITY_ROTATION);
@@ -250,7 +251,7 @@ export function createEditor(document: EditorDocument, library: Library): Editor
     picked: null as CatalogPart | null,
     color: DEFAULT_COLOR,
     rotation: IDENTITY_ROTATION as Matrix3,
-    step: 20 as GridStep,
+    step: 20 as SnapStep,
   };
   let view: ViewInfo | null = null;
 
@@ -353,10 +354,10 @@ export function createEditor(document: EditorDocument, library: Library): Editor
     modelText: () => serializeModel(document),
     markSaved: (name) => document.markSaved(name),
 
-    gridStep,
-    setGridStep: (step) => {
+    snapStep,
+    setSnapStep: (step) => {
       now.step = step;
-      setGridStep(step);
+      setSnapStep(step);
     },
     pickedPart,
     pickPart: (part) => {

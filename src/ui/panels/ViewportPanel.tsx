@@ -28,8 +28,8 @@ export const ViewportPanel: Component = () => {
       view?.setPlacement(part ? { part: part.id, color, rotation } : null),
   );
   createEffect(
-    () => ({ view: viewport(), step: editor.gridStep() }),
-    ({ view, step }) => view?.setGridStep(step),
+    () => ({ view: viewport(), step: editor.snapStep() }),
+    ({ view, step }) => view?.setSnapStep(step),
   );
 
   // The 3D view takes its colours from the page, and has to be told when the page changes them.
