@@ -82,7 +82,6 @@ export const ViewportPanel: Component = () => {
           onSelect: editor.pick,
           // A second click on what is selected goes between moving it and turning it.
           onClick: editor.click,
-          onPlace: editor.placeAt,
           onMove: editor.moveBy,
           onRotate: editor.rotateBy,
           // While a ring is dragged the status bar says how far, as the properties panel would name it.

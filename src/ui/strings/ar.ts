@@ -141,7 +141,7 @@ export const ar: Strings = {
 
   model: {
     title: "النموذج",
-    empty: "النموذج فارغ. اختر قطعة من الفهرس وانقر في العرض ثلاثي الأبعاد لوضعها.",
+    empty: "النموذج فارغ. اسحب قطعة من الفهرس إلى العرض ثلاثي الأبعاد لوضعها.",
     partsOne: "قطعة",
     partsMany: "قطعة",
     hide: "إخفاء",
@@ -228,6 +228,8 @@ export const ar: Strings = {
     mouse: {
       click: "نقرة",
       drag: "سحب",
+      dragFromCatalog: "سحب قطعة من الفهرس",
+      place: "وضعها حيث تُفلت",
       dragPart: "سحب قطعة",
       dragEmpty: "سحب في مساحة فارغة",
       rightClick: "نقرة بالزر الأيمن",
@@ -326,7 +328,7 @@ export const ar: Strings = {
     parts: "القطع",
     selected: "المحدد",
     renderer: "محرك العرض",
-    placing: "انقر للوضع",
-    placingStop: "Esc للإيقاف",
+    placing: "أفلت للوضع",
+    placingStop: "Esc للإلغاء",
   },
 };

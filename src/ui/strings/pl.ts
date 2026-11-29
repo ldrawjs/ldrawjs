@@ -149,7 +149,7 @@ export const pl: Strings = {
 
   model: {
     title: "Model",
-    empty: "Model jest pusty. Wybierz część w katalogu i kliknij w widoku 3D, aby ją umieścić.",
+    empty: "Model jest pusty. Przeciągnij część z katalogu do widoku 3D, aby ją umieścić.",
     partsOne: "szt.",
     partsMany: "szt.",
     hide: "Ukryj",
@@ -237,6 +237,8 @@ export const pl: Strings = {
     mouse: {
       click: "Kliknięcie",
       drag: "Przeciąganie",
+      dragFromCatalog: "Przeciąganie części z katalogu",
+      place: "Umieść ją tam, gdzie zostanie upuszczona",
       dragPart: "Przeciąganie części",
       dragEmpty: "Przeciąganie po pustym miejscu",
       rightClick: "Kliknięcie prawym przyciskiem",
@@ -335,7 +337,7 @@ export const pl: Strings = {
     parts: "Części",
     selected: "Zaznaczone",
     renderer: "Renderer",
-    placing: "Kliknij, aby umieścić",
-    placingStop: "Esc kończy",
+    placing: "Upuść, aby umieścić",
+    placingStop: "Esc anuluje",
   },
 };

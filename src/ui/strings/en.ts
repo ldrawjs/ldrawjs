@@ -148,7 +148,7 @@ export const en = {
 
   model: {
     title: "Model",
-    empty: "The model is empty. Pick a part in the catalog and click in the 3D view to place it.",
+    empty: "The model is empty. Drag a part from the catalog into the 3D view to place it.",
     partsOne: "part",
     partsMany: "parts",
     hide: "Hide",
@@ -238,6 +238,8 @@ export const en = {
     mouse: {
       click: "Click",
       drag: "Drag",
+      dragFromCatalog: "Drag a part from the catalog",
+      place: "Place it where it is let go",
       dragPart: "Drag a part",
       dragEmpty: "Drag on empty space",
       rightClick: "Right click",
@@ -345,8 +347,8 @@ export const en = {
     parts: "Parts",
     selected: "Selected",
     renderer: "Renderer",
-    placing: "Click to place",
-    placingStop: "Esc to stop",
+    placing: "Release to place",
+    placingStop: "Esc to cancel",
   },
 };
 

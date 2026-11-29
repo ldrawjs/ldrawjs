@@ -101,7 +101,10 @@ const CatalogBrowser: Component<{ catalog: Catalog }> = (props) => {
           parts={results()}
           selected={editor.pickedPart()?.id ?? null}
           thumbnailUrl={editor.library.urls.thumbnail}
-          onPick={editor.pickPart}
+          onTake={editor.pickPart}
+          onHold={editor.aimPart}
+          onDrop={editor.dropPart}
+          onCancel={() => editor.pickPart(null)}
         />
       </Show>
 

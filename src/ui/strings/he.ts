@@ -141,7 +141,7 @@ export const he: Strings = {
 
   model: {
     title: "מודל",
-    empty: "המודל ריק. בחרו חלק בקטלוג ולחצו בתצוגת התלת־ממד כדי להציב אותו.",
+    empty: "המודל ריק. גררו חלק מהקטלוג אל תצוגת התלת־ממד כדי להציב אותו.",
     partsOne: "חלק",
     partsMany: "חלקים",
     hide: "הסתרה",
@@ -228,6 +228,8 @@ export const he: Strings = {
     mouse: {
       click: "לחיצה",
       drag: "גרירה",
+      dragFromCatalog: "גרירת חלק מהקטלוג",
+      place: "הצבת החלק במקום שבו משחררים אותו",
       dragPart: "גרירת חלק",
       dragEmpty: "גרירה בשטח ריק",
       rightClick: "לחיצה ימנית",
@@ -326,7 +328,7 @@ export const he: Strings = {
     parts: "חלקים",
     selected: "נבחרו",
     renderer: "מנוע תצוגה",
-    placing: "לחצו כדי להציב",
-    placingStop: "Esc לעצירה",
+    placing: "שחררו כדי להציב",
+    placingStop: "Esc לביטול",
   },
 };

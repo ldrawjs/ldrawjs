@@ -16,6 +16,7 @@ import {
   type Vec3,
 } from "../core";
 import { createEditor, type Editor } from "./editor";
+import { isModelFile } from "./files";
 import { handleKey } from "./keyboard";
 import type { LanguageControl } from "./language";
 import { editMenu, fileMenu, helpMenu, isCommand, isSubmenu, selectionMenu, type MenuItem } from "./menu";
@@ -86,7 +87,7 @@ describe("placing", () => {
   it("places the picked part, in the current colour, as often as asked", () => {
     const { editor, document, dispose } = setup();
 
-    // Nothing picked: a click in the 3D view places nothing.
+    // Nothing picked: there is nothing to place.
     editor.placeAt([0, -24, 0]);
     expect(document.parts).toEqual([]);
 
@@ -104,6 +105,135 @@ describe("placing", () => {
     expect(editor.partCount()).toBe(2);
     expect(editor.pickedPart()).toBe(BRICK);
     dispose();
+  });
+
+  /** Stands in for the 3D view: a part held anywhere over it would land at `landing`, once its shape is `ready`. */
+  function viewThatLands(editor: Editor, landing: () => Vec3 | null, ready: Promise<void> = Promise.resolve()) {
+    const held: (object | null)[] = [];
+    editor.connectView({
+      boxOf: () => BRICK_BOX,
+      viewDirection: () => FRONT,
+      slide: () => {},
+      aimPlacement: (place) => {
+        held.push(place);
+        return place ? landing() : null;
+      },
+      placementReady: () => ready,
+    });
+    return held;
+  }
+  const AT = { clientX: 400, clientY: 300 };
+
+  it("places a part dragged out of the catalog where it is let go, once, and lets go of it", () => {
+    const { editor, document, dispose } = setup();
+    const held = viewThatLands(editor, () => [20, -48, 0]);
+
+    editor.pickPart(BRICK);
+    editor.aimPart({ clientX: 10, clientY: 10 });
+    editor.aimPart(AT);
+    expect(held).toEqual([{ clientX: 10, clientY: 10 }, AT]);
+    // Held, not placed: nothing is in the model until it is let go.
+    expect(document.parts).toEqual([]);
+
+    editor.dropPart();
+    expect(document.parts.map((p) => [p.part, p.position])).toEqual([["3001", [20, -48, 0]]]);
+    flush();
+    expect(editor.pickedPart()).toBeNull();
+
+    // Letting go again, with nothing held, places nothing more. One undo takes the part away.
+    editor.dropPart();
+    expect(document.parts).toHaveLength(1);
+    editor.undo();
+    expect(document.parts).toEqual([]);
+    dispose();
+  });
+
+  it("places nothing when the part is let go where it would not land", async () => {
+    const { editor, document, dispose } = setup();
+    let over: Vec3 | null = [0, -24, 0];
+    viewThatLands(editor, () => over);
+
+    // Over the model, and then off the 3D view: over the catalog again, say.
+    editor.pickPart(BRICK);
+    editor.aimPart(AT);
+    over = null;
+    editor.aimPart({ clientX: 5, clientY: 5 });
+    editor.dropPart();
+    // The view is asked once more, in case it could not say before; it still has nowhere.
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(document.parts).toEqual([]);
+    flush();
+    expect(editor.pickedPart()).toBeNull();
+
+    // Escape while dragging: the part is no longer held, and letting go of the button does nothing.
+    over = [0, -24, 0];
+    editor.pickPart(BRICK);
+    editor.aimPart(AT);
+    editor.cancel();
+    editor.aimPart(AT);
+    editor.dropPart();
+    await Promise.resolve();
+    expect(document.parts).toEqual([]);
+    dispose();
+  });
+
+  it("puts a part down where it was let go even when that was before the 3D view could show it", async () => {
+    const { editor, document, dispose } = setup();
+    // The part's shape has not arrived: until it has, the view cannot say where the part would land.
+    let arrived = false;
+    let arrive!: () => void;
+    const ready = new Promise<void>((resolve) => (arrive = resolve));
+    viewThatLands(editor, () => (arrived ? [40, -24, 20] : null), ready);
+
+    editor.pickPart(BRICK);
+    editor.aimPart(AT);
+    editor.dropPart();
+    // Not yet; and it is still the part in hand.
+    expect(document.parts).toEqual([]);
+
+    arrived = true;
+    arrive();
+    await ready;
+    await Promise.resolve();
+    expect(document.parts.map((p) => p.position)).toEqual([[40, -24, 20]]);
+    flush();
+    expect(editor.pickedPart()).toBeNull();
+    dispose();
+  });
+
+  it("does not put a part down late if another was taken in the meantime", async () => {
+    const { editor, document, dispose } = setup();
+    let arrive!: () => void;
+    const ready = new Promise<void>((resolve) => (arrive = resolve));
+    let lands = false;
+    editor.connectView({
+      boxOf: () => BRICK_BOX,
+      viewDirection: () => FRONT,
+      slide: () => {},
+      aimPlacement: () => (lands ? [40, -24, 20] : null),
+      placementReady: () => ready,
+    });
+
+    editor.pickPart(BRICK);
+    editor.aimPart(AT);
+    editor.dropPart();
+    // Taken again before the first one's shape arrived.
+    editor.pickPart(BRICK);
+    lands = true;
+    arrive();
+    await ready;
+    await Promise.resolve();
+    expect(document.parts).toEqual([]);
+    flush();
+    expect(editor.pickedPart()).toBe(BRICK);
+    dispose();
+  });
+
+  it("opens a dropped file only if it is a model", () => {
+    for (const name of ["car.ldr", "Castle.MPD", "3001.dat", "model.io", " spaced.ldr "]) expect(isModelFile(name)).toBe(true);
+    // A picture dragged out of the catalog arrives as a file named like this.
+    for (const name of ["3001.png", "photo.jpg", "notes.txt", "ldr", "car.ldr.png", ""]) expect(isModelFile(name)).toBe(false);
   });
 
   it("turns the part being placed rather than the selection", () => {

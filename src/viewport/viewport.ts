@@ -31,6 +31,7 @@ import {
   spinChanges,
   StudField,
   studMates,
+  studOnFace,
   studsFrom,
   unionBoxes,
   type Axis,
@@ -89,8 +90,6 @@ export interface ViewportOptions {
 
   /** Parts were clicked or enclosed in a dragged rectangle. Empty for a click on nothing. */
   readonly onSelect?: (ids: readonly string[], mode: SelectMode) => void;
-  /** The user clicked to drop the part being placed, at this position (LDU). */
-  readonly onPlace?: (position: Vec3) => void;
   /**
    * The user clicked, on a part or on nothing (null), without dragging. When
    * this is given it is told of clicks instead of `onSelect`, which is then
@@ -114,6 +113,12 @@ export interface MenuRequest {
   /** The cursor, in the window's coordinates. */
   readonly x: number;
   readonly y: number;
+}
+
+/** A place on the screen, as a pointer event has it: pixels from the corner of the window. */
+export interface ScreenPlace {
+  readonly clientX: number;
+  readonly clientY: number;
 }
 
 /** Which graphics API ended up drawing the scene. */
@@ -198,19 +203,11 @@ const BUILD_AREA = 64 * 20;
  */
 const STUD_REACH = 10;
 /**
- * Studs that meet put a part at a height of their own. It is taken only if
- * it is this near to where the part would come to rest anyway (LDU; half a
- * plate), which is what keeps a part off a stud that is buried under others.
- */
-const STUD_SLACK = 4;
-/**
  * A stud, for telling its side from the side of a part (LDU): how far its
  * surface is from its middle, how high it stands, and how much is allowed
  * for a point that was found by a ray and is not exactly on it.
  */
 const STUD_SIZE = { radius: 6.5, height: 4, slack: 0.5 };
-/** How many places that studs offer are looked at, the nearest first, before giving up on them. */
-const STUD_PLACES = 6;
 /** How far the lines of a grid in a colour of the user's are taken towards the background. */
 const GRID_FADE = 0.4;
 /** Where the camera sits relative to what it looks at: in front, to the right, above. */
@@ -266,7 +263,6 @@ export class Viewport {
   readonly #document: EditorDocument;
   readonly #onError: (message: string) => void;
   readonly #onSelect: (ids: readonly string[], mode: SelectMode) => void;
-  readonly #onPlace: (position: Vec3) => void;
   readonly #onClick: (partId: string | null, mode: SelectMode) => void;
   readonly #onMove: (delta: Vec3) => void;
   readonly #onRotate: (axis: Axis, degrees: number) => void;
@@ -307,6 +303,8 @@ export class Viewport {
   #disposed = false;
 
   #placement: Placement | null = null;
+  /** Settles when the shape of the part being placed has arrived, or has failed to. */
+  #placementReady: Promise<void> = Promise.resolve();
   /**
    * Whether the selection is for turning and not for moving: it has the
    * rings, and dragging a part does nothing. It is one or the other.
@@ -326,15 +324,14 @@ export class Viewport {
   /** The surfaces a click can land on; rebuilt when the model changes. */
   #pickables: Mesh[] | null = null;
   #gesture: Gesture | null = null;
-  /** The last place the cursor was seen, to re-aim when what is being placed changes. */
-  #lastPointer: PointerEvent | null = null;
+  /** Where the part being placed was last held, to show it there again when it changes or its file arrives. */
+  #lastPointer: ScreenPlace | null = null;
 
   private constructor(options: ViewportOptions, renderer: WebGPURenderer) {
     this.#canvas = options.canvas;
     this.#document = options.document;
     this.#onError = options.onError ?? (() => {});
     this.#onSelect = options.onSelect ?? (() => {});
-    this.#onPlace = options.onPlace ?? (() => {});
     const onSelect = this.#onSelect;
     this.#onClick = options.onClick ?? ((partId, mode) => onSelect(partId ? [partId] : [], mode));
     this.#onMove = options.onMove ?? (() => {});
@@ -366,7 +363,6 @@ export class Viewport {
     this.#canvas.addEventListener("pointermove", this.#onPointerMove);
     this.#canvas.addEventListener("pointerup", this.#onPointerUp);
     this.#canvas.addEventListener("pointercancel", this.#cancelGesture);
-    this.#canvas.addEventListener("pointerleave", this.#onPointerLeave);
     window.addEventListener("keydown", this.#onKeyDown);
 
     this.#applyTheme();
@@ -404,15 +400,20 @@ export class Viewport {
   }
 
   /**
-   * Starts placing a part: a see-through copy follows the cursor, and a
-   * click reports where to drop it. `null` stops placing.
+   * Starts placing a part: a see-through copy of it is shown wherever
+   * `aimPlacement` says it is being held, which is also where it would land.
+   * `null` stops placing. The part is held somewhere else than here: it is
+   * dragged out of the catalog, and the catalog says where the cursor is.
    */
   setPlacement(request: PlacementRequest | null): void {
     if (this.#placement) this.#scene.remove(this.#placement.ghost);
     this.#placement = null;
-    this.#canvas.style.cursor = request ? "crosshair" : "";
     this.#requestRender();
-    if (!request) return this.#placeRings();
+    if (!request) {
+      this.#lastPointer = null;
+      this.#placementReady = Promise.resolve();
+      return this.#placeRings();
+    }
 
     const ghost = new Group();
     ghost.matrixAutoUpdate = false;
@@ -431,13 +432,53 @@ export class Viewport {
         this.#boxes.set(request.part, box);
         placement.box = placedBox(box, ORIGIN, request.rotation);
         // Show it where the cursor already is, without waiting for it to move.
-        if (this.#lastPointer) this.#aimPlacement(this.#lastPointer);
+        if (this.#lastPointer) this.#showPlacement(this.#lastPointer);
       },
       (error: unknown) => {
         console.error(error);
         this.#onError(`Could not load part ${request.part}`);
       },
     );
+    // Asked for after the above, so that it settles after the above has run.
+    this.#placementReady = this.#parts.get(request.part).then(
+      () => {},
+      () => {},
+    );
+  }
+
+  /**
+   * Settles once the part being placed can be shown and put down: when its
+   * shape has arrived. Until then `aimPlacement` has nowhere to put it. A
+   * part dragged quickly is let go before that.
+   */
+  placementReady(): Promise<void> {
+    return this.#placementReady;
+  }
+
+  /**
+   * Holds the part being placed at a place on the screen, or nowhere
+   * (`null`): its see-through copy is shown where it would land. Returns
+   * that place in the model (LDU), or null if the part would not land: the
+   * cursor is off the 3D view, or off the floor, or nothing is being placed.
+   */
+  aimPlacement(place: ScreenPlace | null): Vec3 | null {
+    const bounds = this.#canvas.getBoundingClientRect();
+    const over =
+      place !== null &&
+      place.clientX >= bounds.left &&
+      place.clientX <= bounds.right &&
+      place.clientY >= bounds.top &&
+      place.clientY <= bounds.bottom;
+    this.#lastPointer = over ? place : null;
+    const placement = this.#placement;
+    if (!placement) return null;
+    if (this.#lastPointer) this.#showPlacement(this.#lastPointer);
+    else {
+      placement.position = null;
+      placement.ghost.visible = false;
+      this.#requestRender();
+    }
+    return placement.position;
   }
 
   /** The horizontal distance, in LDU, that parts snap to. */
@@ -485,7 +526,7 @@ export class Viewport {
         const placement = this.#placement;
         if (placement?.request.part === part) {
           placement.studs = this.#studsOf(placement.request);
-          if (this.#lastPointer) this.#aimPlacement(this.#lastPointer);
+          if (this.#lastPointer) this.#showPlacement(this.#lastPointer);
         }
       },
       () => {},
@@ -565,7 +606,6 @@ export class Viewport {
     this.#canvas.removeEventListener("pointermove", this.#onPointerMove);
     this.#canvas.removeEventListener("pointerup", this.#onPointerUp);
     this.#canvas.removeEventListener("pointercancel", this.#cancelGesture);
-    this.#canvas.removeEventListener("pointerleave", this.#onPointerLeave);
     window.removeEventListener("keydown", this.#onKeyDown);
     this.#canvas.style.cursor = "";
     this.#controls.dispose();
@@ -818,14 +858,10 @@ export class Viewport {
   };
 
   readonly #onPointerMove = (event: PointerEvent): void => {
-    this.#lastPointer = event;
     const gesture = this.#gesture;
     if (!gesture) {
       // With a button down the user is moving the camera, not aiming a part.
-      if (event.buttons === 0) {
-        this.#aimPlacement(event);
-        this.#hoverRings(event);
-      }
+      if (event.buttons === 0) this.#hoverRings(event);
       return;
     }
     if (gesture.kind === "rotate") return this.#dragRotate(gesture, event);
@@ -852,13 +888,7 @@ export class Viewport {
     if (event.button !== 0 || !gesture) return;
 
     if (gesture.kind === "press") {
-      if (this.#placement) {
-        // Aim again: on a touch screen there was no hover before the tap.
-        this.#aimPlacement(event);
-        if (this.#placement.position) this.#onPlace(this.#placement.position);
-      } else {
-        this.#onClick(gesture.partId, event.shiftKey ? "toggle" : "replace");
-      }
+      this.#onClick(gesture.partId, event.shiftKey ? "toggle" : "replace");
     } else if (gesture.kind === "marquee") {
       const ids = this.#partsInside(gesture.box.getBoundingClientRect());
       gesture.box.remove();
@@ -897,14 +927,6 @@ export class Viewport {
       y: event.clientY,
     });
   }
-
-  readonly #onPointerLeave = (event: PointerEvent): void => {
-    this.#lastPointer = null;
-    if (event.buttons !== 0 || !this.#placement) return;
-    this.#placement.position = null;
-    this.#placement.ghost.visible = false;
-    this.#requestRender();
-  };
 
   /** Escape abandons a drag in progress. */
   readonly #onKeyDown = (event: KeyboardEvent): void => {
@@ -1091,7 +1113,7 @@ export class Viewport {
   }
 
   /** Points the raycaster along the line of sight through the cursor. */
-  #aim(event: PointerEvent): void {
+  #aim(event: ScreenPlace): void {
     const bounds = this.#canvas.getBoundingClientRect();
     const x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
     const y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1;
@@ -1116,8 +1138,8 @@ export class Viewport {
     return this.#pickables;
   }
 
-  /** Moves the part being placed to where the cursor points. */
-  #aimPlacement(event: PointerEvent): void {
+  /** Shows the part being placed where it would land if let go at a place on the screen. */
+  #showPlacement(event: ScreenPlace): void {
     const placement = this.#placement;
     if (!placement?.box) return;
     placement.position = this.#dropPosition(event, placement.box, this.#surfaces(), placement.studs);
@@ -1130,15 +1152,18 @@ export class Viewport {
   }
 
   /**
-   * Where a box lands if dropped at the cursor: on top of whatever of
-   * `surfaces` is under it, with its studs on the studs there if some are
-   * near (`studs` are its own, relative to its origin), and on the grid
-   * otherwise. `grab` is the point of the box to keep under the cursor (its
+   * Where a box lands if dropped at the cursor. If studs of its own
+   * (`studs`, relative to its origin) meet free studs on the face of the
+   * model under the cursor, it goes where they meet: the studs are trusted,
+   * whatever the box around the part would rest on, so that a part which
+   * reaches below its own stud holes goes onto studs like any other.
+   * Otherwise it lands on the grid, on top of whatever of `surfaces` is
+   * under its box. `grab` is the point of the box to keep under the cursor (its
    * middle if not given), `moving` the parts that are going with it. Null
    * when the cursor is not over the floor or the model.
    */
   #dropPosition(
-    event: PointerEvent,
+    event: ScreenPlace,
     box: Box,
     surfaces: Mesh[],
     studs: readonly StudPoint[],
@@ -1147,10 +1172,13 @@ export class Viewport {
   ): Vec3 | null {
     this.#aim(event);
     let cursor: PointXZ | null = null;
+    /** The point of the model under the cursor, if the cursor is over a part. */
+    let pointedAt: Vec3 | null = null;
 
     const hit = this.#raycaster.intersectObjects(surfaces, false)[0];
     if (hit) {
       const [x, y, z] = fromScenePosition(hit.point.x, hit.point.y, hit.point.z);
+      pointedAt = [x, y, z];
       const normal = hit.face
         ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
         : new Vector3(0, 1, 0);
@@ -1186,20 +1214,11 @@ export class Viewport {
       return height === null ? standingY(this.#floor, box) : restingY(height, box);
     };
 
-    if (this.#studSnap && studs.length > 0) {
-      // Studs under others are as near as the ones on top. The one to take is the one
-      // that leaves the part where it would rest; several heights share a place, and
-      // what a place rests at is looked up once.
-      const rests = new Map<string, number>();
+    if (this.#studSnap && studs.length > 0 && pointedAt) {
+      // The nearest place where a stud meets a free one on the face being pointed at.
       const free = freeOrigin(cursor, box, grab);
       for (const mate of studMates(studs, this.#field(), free, STUD_REACH, moving)) {
-        const place = `${mate[0]},${mate[2]}`;
-        let rest = rests.get(place);
-        if (rest === undefined) {
-          if (rests.size === STUD_PLACES) break;
-          rests.set(place, (rest = restingAt({ x: mate[0], z: mate[2] })));
-        }
-        if (Math.abs(mate[1] - rest) <= STUD_SLACK) return mate;
+        if (studOnFace(mate.at, pointedAt)) return mate.origin;
       }
     }
 

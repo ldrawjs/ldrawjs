@@ -1,4 +1,4 @@
-import { createContext, createSignal, onSettled, type Accessor } from "solid-js";
+import { createContext, createSignal, flush, onSettled, type Accessor } from "solid-js";
 
 import {
   axisRotation,
@@ -31,7 +31,7 @@ import {
 } from "../core";
 import { multiply } from "../core/geometry";
 import { groupParts } from "../core/groups";
-import type { CameraPose } from "../viewport";
+import type { CameraPose, ScreenPlace } from "../viewport";
 import { strings } from "./strings";
 
 /** The steps parts can be made to move and snap by across the floor, in LDU. 20 is one stud. */
@@ -63,6 +63,14 @@ export interface ViewInfo {
   slide(direction: Vec3): void;
   /** Where the camera is and what it looks at, for another view to start from the same side. */
   cameraPose?(): CameraPose;
+  /**
+   * Shows the part being placed where it would land if let go at a place on
+   * the screen (or hides it, for `null`), and says where in the model that
+   * is: null if it would not land.
+   */
+  aimPlacement?(place: ScreenPlace | null): Vec3 | null;
+  /** Settles when the part being placed can be shown: its shape has arrived, or will not. */
+  placementReady?(): Promise<void>;
 }
 
 /** What became of a model file when it was opened. */
@@ -114,8 +122,10 @@ export interface Editor {
   readonly studSnap: Accessor<boolean>;
   setStudSnap(on: boolean): void;
   /**
-   * The part chosen in the catalog. While there is one, the 3D view is
-   * placing it: it follows the cursor and every click drops a copy.
+   * The part being dragged out of the catalog, from the moment it is taken
+   * until it is let go. While there is one the 3D view shows it where it
+   * would land; see `aimPart` and `dropPart`. Parts are placed in no other
+   * way: there is no clicking one into the model.
    */
   readonly pickedPart: Accessor<CatalogPart | null>;
   pickPart(part: CatalogPart | null): void;
@@ -179,6 +189,18 @@ export interface Editor {
 
   /** Adds the picked part to the model at a position (LDU). */
   placeAt(position: Vec3): void;
+  /**
+   * The part being dragged out of the catalog is now held at a place on the
+   * screen, or over nothing (`null`). The 3D view shows it where it would
+   * land.
+   */
+  aimPart(place: ScreenPlace | null): void;
+  /**
+   * Lets go of the part being dragged out of the catalog: it is added to
+   * the model where the 3D view last showed it, if it showed it anywhere,
+   * and is no longer picked either way.
+   */
+  dropPart(): void;
   /** Changes the selection to exactly the parts named, added or flipped. */
   select(ids: readonly string[], mode: SelectMode): void;
   /**
@@ -294,6 +316,11 @@ export function createEditor(document: EditorDocument, library: Library): Editor
     color: DEFAULT_COLOR,
     rotation: IDENTITY_ROTATION as Matrix3,
     step: 20 as SnapStep,
+    /** Where the part being dragged out of the catalog is held, and where it would land if let go now. */
+    heldAt: null as ScreenPlace | null,
+    landing: null as Vec3 | null,
+    /** Counts the times a part was taken or put back, to tell one drag from the next of the same part. */
+    takes: 0,
     turning: false,
     /** What was selected when last looked at, to tell when it is something else. */
     selection: document.selection,
@@ -369,6 +396,10 @@ export function createEditor(document: EditorDocument, library: Library): Editor
   };
 
   const moveBy = (delta: Vec3) => document.updateParts(moveChanges(selected(), delta));
+  const placeAt = (position: Vec3) => {
+    if (!now.picked) return;
+    document.addPart({ part: now.picked.id, color: now.color, position, rotation: now.rotation });
+  };
 
   const selectedWholeGroups = () => wholeGroups(document.parts, document.groups, document.selection);
 
@@ -432,6 +463,9 @@ export function createEditor(document: EditorDocument, library: Library): Editor
     pickedPart,
     pickPart: (part) => {
       now.picked = part;
+      now.heldAt = null;
+      now.landing = null;
+      now.takes++;
       setPickedPart(part);
       // A press now places the part: there is no turning what is selected meanwhile.
       if (part) setTurning(false);
@@ -490,9 +524,32 @@ export function createEditor(document: EditorDocument, library: Library): Editor
       };
     },
 
-    placeAt: (position) => {
-      if (!now.picked) return;
-      document.addPart({ part: now.picked.id, color: now.color, position, rotation: now.rotation });
+    placeAt,
+    aimPart: (place) => {
+      now.heldAt = place;
+      now.landing = now.picked ? (view?.aimPlacement?.(place) ?? null) : null;
+    },
+    dropPart: () => {
+      const part = now.picked;
+      const take = now.takes;
+      const letGo = () => {
+        // A part may have been taken again, or the drag cancelled, while this one waited.
+        if (now.takes !== take) return;
+        if (now.landing) placeAt(now.landing);
+        now.picked = null;
+        now.heldAt = null;
+        now.landing = null;
+        setPickedPart(null);
+      };
+      if (now.landing || !part || !now.heldAt || !view?.placementReady) return letGo();
+      // Let go before the 3D view could show it: a quick drag ends before the part's
+      // shape has arrived, or even before the view has been told of the part. It is
+      // put down where it was let go as soon as the view can say where that is.
+      flush();
+      void view.placementReady().then(() => {
+        if (now.takes === take) now.landing = view?.aimPlacement?.(now.heldAt) ?? null;
+        letGo();
+      });
     },
     select: (ids, mode) => {
       if (mode === "replace") return document.setSelection(ids);
@@ -591,6 +648,9 @@ export function createEditor(document: EditorDocument, library: Library): Editor
     cancel: () => {
       if (now.picked) {
         now.picked = null;
+        now.heldAt = null;
+        now.landing = null;
+        now.takes++;
         setPickedPart(null);
       } else if (now.turning) {
         // One step back at a time: out of turning first, and the selection stays.

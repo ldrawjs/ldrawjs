@@ -142,8 +142,7 @@ export const de: Strings = {
 
   model: {
     title: "Modell",
-    empty:
-      "Das Modell ist leer. Wählen Sie ein Teil im Katalog und klicken Sie in die 3D-Ansicht, um es zu platzieren.",
+    empty: "Das Modell ist leer. Ein Teil aus dem Katalog in die 3D-Ansicht ziehen, um es zu platzieren.",
     partsOne: "Teil",
     partsMany: "Teile",
     hide: "Ausblenden",
@@ -232,6 +231,8 @@ export const de: Strings = {
     mouse: {
       click: "Klick",
       drag: "Ziehen",
+      dragFromCatalog: "Teil aus dem Katalog ziehen",
+      place: "Dort platzieren, wo es losgelassen wird",
       dragPart: "Teil ziehen",
       dragEmpty: "Auf leerer Fläche ziehen",
       rightClick: "Rechtsklick",
@@ -331,7 +332,7 @@ export const de: Strings = {
     parts: "Teile",
     selected: "Ausgewählt",
     renderer: "Renderer",
-    placing: "Klicken zum Platzieren",
-    placingStop: "Esc zum Beenden",
+    placing: "Loslassen zum Platzieren",
+    placingStop: "Esc zum Abbrechen",
   },
 };

@@ -21,13 +21,14 @@ the list of what it cannot do yet is further down, and it is not short.
 - **Parts catalog.** Search some 24,000 parts by id, by words in the name
   ("brick 2x4" and "brick 2 x 4" both work) or by keyword, and filter by
   category. Printed parts, stickers and aliases are hidden until asked for.
-- **Building.** Pick a part and click to place it. Over other parts it goes
-  onto their studs: its own stud holes are pulled onto the nearest studs
-  under the cursor, and the same when a part is dragged. Elsewhere it lands
-  on the grid, on top of whatever is under the cursor. **Edit → Snap** sets
-  how fine that grid is, from a whole stud down to a single LDraw unit, and
-  has **Snap to Studs** to turn the pull of the studs off; the `A` `D` keys
-  go by the grid alone.
+- **Building.** Drag a part out of the catalog into the 3D view and let go
+  to place it. Over other parts it goes onto their studs: its own stud holes
+  are pulled onto the nearest free studs on the face under the cursor, and
+  the same when a part already in the model is dragged. Elsewhere it lands on
+  the grid, on top of whatever is under it. **Edit → Snap** sets how fine
+  that grid is, from a whole stud down to a single LDraw unit, and has **Snap
+  to Studs** to turn the pull of the studs off; the `A` `D` keys go by the
+  grid alone.
 - **Editing.** Drag parts around, select with a click or a dragged rectangle,
   turn, tip, duplicate, delete. Everything can be undone.
 - **Turning by hand.** A second click on a selected part brings out three
@@ -90,6 +91,7 @@ the list of what it cannot do yet is further down, and it is not short.
 
 | Mouse | |
 |---|---|
+| Drag a part from the catalog | Place it in the model where it is let go. |
 | Left click | Select a part. Shift adds or removes. |
 | Left click on a selected part | Bring out the rings that turn the selection, or put them away. |
 | Left drag on a part | Move it, along with the rest of the selection. Not while the rings are out. |
@@ -115,7 +117,7 @@ the list of what it cannot do yet is further down, and it is not short.
 | `Ctrl/Cmd + O`, `Ctrl/Cmd + S` | Open, save. With `Shift`, save as. |
 | `Ctrl/Cmd + E` | Export an image of the model. |
 | `Delete` | Delete the selection. |
-| `Esc` | Stop placing, cancel a drag, put the rings away, or clear the selection. |
+| `Esc` | Cancel a drag, put the rings away, or clear the selection. |
 | `F1` | Show the help page, or close it. |
 
 Shortcuts go by where a key is on the keyboard, not by the letter it types,
@@ -126,11 +128,12 @@ mouse, and the rest of the interface.
 ## What it does not do yet
 
 - **Only studs connect, and there are no collision checks.** A part goes onto
-  studs where it would also come to rest by its bounding box, which is right
-  for building upwards and rarely finds a stud that points sideways. Pins,
-  axles, clips and hinges do not connect at all, and a part that has no
-  connection data lands by its box and the grid. Nothing stops one part being
-  placed inside another.
+  free studs on the face it is held over, whatever else is in the way: a
+  bracket dropped in the middle of a plate has its hanging plate inside the
+  plate. Pins, axles, clips and hinges do not connect at all, and a part that
+  has no connection data lands by its box and the grid.
+- **Placing needs a mouse or a pen.** Parts are dragged out of the catalog;
+  there is no way to place one from the keyboard or with a finger.
 - **Pictures are drawn, not ray-traced.** The exporter lights the model as a
   game would: there are reflections of a room and shadows from two lamps, but
   see-through parts do not bend light and parts do not reflect each other.

@@ -34,6 +34,15 @@ const STUD_RADIUS = 6;
 const CELL = 20;
 /** Directions that agree to this are the same direction. */
 const SAME_WAY = 0.999;
+/** Points this near each other are at the same place: one stud, and the hole that is on it. */
+const SAME_PLACE = 0.5;
+/**
+ * A stud stands this high on the face it rises from. A point found on a
+ * stud, or on the face around it, is no further than this from the plane
+ * the stud starts at; a little is allowed for a point found by a ray.
+ */
+const STUD_HEIGHT = 4;
+const FACE_SLACK = 1.5;
 
 function isNumbers(value: unknown, length: number): value is number[] {
   return Array.isArray(value) && value.length === length && value.every((n) => typeof n === "number" && Number.isFinite(n));
@@ -121,6 +130,33 @@ interface Owned {
   readonly point: StudPoint;
 }
 
+/** A place where a part would sit with one of its studs or holes on one of the model's. */
+export interface StudMate {
+  /** Where the part's origin would be. */
+  readonly origin: Vec3;
+  /** The stud or hole of the model that it would be joined to. */
+  readonly at: StudPoint;
+}
+
+function sameWay(a: Vec3, b: Vec3): boolean {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] >= SAME_WAY;
+}
+
+/**
+ * Whether a stud or hole is on the face of a part that a point lies on: the
+ * point is on the plane the stud rises from, or on the stud itself.
+ *
+ * This is how the studs being pointed at are told from the rest: those on
+ * the face under the cursor, and not the ones a brick further down, or on
+ * the other side of the part.
+ */
+export function studOnFace(stud: StudPoint, point: Vec3): boolean {
+  const [dx, dy, dz] = stud.direction;
+  const above =
+    (point[0] - stud.position[0]) * dx + (point[1] - stud.position[1]) * dy + (point[2] - stud.position[2]) * dz;
+  return above >= -FACE_SLACK && above <= STUD_HEIGHT + FACE_SLACK;
+}
+
 /**
  * The studs and holes of the parts of a model, kept so that those near a
  * place are found without looking at all of them.
@@ -136,6 +172,21 @@ export class StudField {
       if (!cell) this.#cells.set(key, (cell = []));
       cell.push({ owner, point });
     }
+  }
+
+  /**
+   * Whether a stud already has a hole on it, or a hole a stud in it: a part
+   * of the other kind at the same place, running the same way. The parts
+   * named in `skip` do not count.
+   */
+  taken(point: StudPoint, skip?: ReadonlySet<string>): boolean {
+    const place = { x: point.position[0], z: point.position[2] };
+    for (const other of this.near(place, SAME_PLACE)) {
+      if (other.point.male === point.male || skip?.has(other.owner)) continue;
+      if (Math.abs(other.point.position[1] - point.position[1]) > SAME_PLACE) continue;
+      if (sameWay(other.point.direction, point.direction)) return true;
+    }
+    return false;
   }
 
   /** Everything within `reach` of a place on the ground plane, along X and along Z. */
@@ -161,12 +212,14 @@ export class StudField {
  *
  * `moving` is the part's studs relative to its origin, turned the way the
  * part is. `free` is where its origin would be if nothing pulled at it.
- * Returned are the origins that put a stud in a hole, or a hole on a stud,
+ * Returned are the places that put a stud in a hole, or a hole on a stud,
  * no further than `reach` from `free` along X and along Z, the nearest
  * first. The parts named in `skip` are not joined to: the ones being moved.
  *
- * Height is not looked at here. A stud two bricks down is as good a match as
- * the one on top; whoever asks knows what the part would rest on.
+ * A stud that already has something on it is not offered: the studs under
+ * a brick are that brick's, and no place to put another. Height is not
+ * looked at beyond that. Of the free studs at different heights, whoever
+ * asks knows which are meant; see `studOnFace`.
  */
 export function studMates(
   moving: readonly StudPoint[],
@@ -174,27 +227,26 @@ export function studMates(
   free: PointXZ,
   reach: number,
   skip?: ReadonlySet<string>,
-): Vec3[] {
-  const found = new Map<string, { origin: Vec3; distance: number }>();
+): StudMate[] {
+  const found = new Map<string, { mate: StudMate; distance: number }>();
   for (const mine of moving) {
     // Where this stud is while the part is at `free`: its mate has to be near there.
     const place = { x: free.x + mine.position[0], z: free.z + mine.position[2] };
     for (const { owner, point } of field.near(place, reach)) {
       if (point.male === mine.male || skip?.has(owner)) continue;
-      const [dx, dy, dz] = point.direction;
-      const sameWay = dx * mine.direction[0] + dy * mine.direction[1] + dz * mine.direction[2];
-      if (sameWay < SAME_WAY) continue;
+      if (!sameWay(point.direction, mine.direction)) continue;
 
       const origin = subtract(point.position, mine.position);
       // Many pairs lead to the same place: every hole of a brick that sits squarely on another.
       const key = origin.map((value) => Math.round(value * 100)).join(",");
-      if (found.has(key)) continue;
+      if (found.has(key) || field.taken(point, skip)) continue;
       const distance = Math.hypot(origin[0] - free.x, origin[2] - free.z);
-      found.set(key, { origin: origin.map((value) => Math.round(value * 1e4) / 1e4 + 0) as unknown as Vec3, distance });
+      const tidy = origin.map((value) => Math.round(value * 1e4) / 1e4 + 0) as unknown as Vec3;
+      found.set(key, { mate: { origin: tidy, at: point }, distance });
     }
   }
   // The nearest first; of two as near, the higher one (-Y is up), so that what comes out does not depend on the order things were found in.
   return [...found.values()]
-    .sort((a, b) => a.distance - b.distance || a.origin[1] - b.origin[1])
-    .map((candidate) => candidate.origin);
+    .sort((a, b) => a.distance - b.distance || a.mate.origin[1] - b.mate.origin[1])
+    .map((candidate) => candidate.mate);
 }

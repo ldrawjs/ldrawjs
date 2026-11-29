@@ -8,7 +8,7 @@ import { ContextMenu } from "./components/ContextMenu";
 import { ExportPage } from "./components/ExportPage";
 import { HelpPage } from "./components/HelpPage";
 import { createEditor, EditorContext } from "./editor";
-import { createFileActions, FilesContext } from "./files";
+import { createFileActions, FilesContext, isModelFile } from "./files";
 import { createGrid, GridContext } from "./grid";
 import { handleKey } from "./keyboard";
 import { createLanguage, LanguageContext, type LanguageId } from "./language";
@@ -53,12 +53,17 @@ export const App: Component<{ library: Library; language: LanguageId }> = (props
   // On a first visit there is nothing to bring back, and the example model is shown instead.
   onSettled(() => startAutosave(editor, () => void files.openDefault()));
 
-  /** A model file dropped anywhere on the window is opened. */
+  /**
+   * A model file dropped anywhere on the window is opened. Anything else
+   * that is dropped is left alone: a picture dragged from somewhere is a
+   * file too, and opened as a model it would put an empty one in place of
+   * the model that is open.
+   */
   const onDrop = (event: DragEvent) => {
-    const file = event.dataTransfer?.files[0];
-    if (!file) return;
+    // Either way the browser must not go and show the file in place of the app.
     event.preventDefault();
-    void files.openFile(file);
+    const file = event.dataTransfer?.files[0];
+    if (file && isModelFile(file.name)) void files.openFile(file);
   };
 
   onSettled(() => {

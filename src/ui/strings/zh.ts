@@ -144,7 +144,7 @@ export const zh: Strings = {
 
   model: {
     title: "模型",
-    empty: "模型是空的。在目录中选择一个零件，然后在 3D 视图中点击以放置。",
+    empty: "模型是空的。将目录中的零件拖到 3D 视图中即可放置。",
     partsOne: "个零件",
     partsMany: "个零件",
     hide: "隐藏",
@@ -230,6 +230,8 @@ export const zh: Strings = {
     mouse: {
       click: "单击",
       drag: "拖动",
+      dragFromCatalog: "从目录拖动零件",
+      place: "在松开的位置放置",
       dragPart: "拖动零件",
       dragEmpty: "在空白处拖动",
       rightClick: "右键单击",
@@ -328,7 +330,7 @@ export const zh: Strings = {
     parts: "零件",
     selected: "已选",
     renderer: "渲染器",
-    placing: "点击放置",
-    placingStop: "按 Esc 停止",
+    placing: "松开以放置",
+    placingStop: "按 Esc 取消",
   },
 };

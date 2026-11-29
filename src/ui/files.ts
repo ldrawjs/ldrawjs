@@ -38,6 +38,15 @@ const FILE_TYPES = [
   { description: "LDraw models", accept: { "application/x-ldraw": [".ldr", ".mpd", ".dat"] } },
 ];
 
+/**
+ * Whether a file is one this app opens, going by its name: an LDraw model,
+ * or a Studio file, which is not opened but is answered with how to turn it
+ * into one.
+ */
+export function isModelFile(name: string): boolean {
+  return /\.(ldr|mpd|dat|io)$/i.test(name.trim());
+}
+
 /** The user closing a file dialog is not an error. */
 function wasCancelled(error: unknown): boolean {
   return error instanceof DOMException && error.name === "AbortError";

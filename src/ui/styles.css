@@ -668,6 +668,16 @@ button.swatch.selected {
   overflow: hidden;
 }
 
+/* A part is taken out of the catalog by dragging it. */
+.part-cell {
+  cursor: grab;
+  user-select: none;
+}
+
+.part-cell.dragging {
+  cursor: grabbing;
+}
+
 .part-cell:hover {
   background: var(--surface-raised);
 }

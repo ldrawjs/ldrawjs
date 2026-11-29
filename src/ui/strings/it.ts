@@ -142,7 +142,7 @@ export const it: Strings = {
 
   model: {
     title: "Modello",
-    empty: "Il modello è vuoto. Scegli un pezzo nel catalogo e fai clic nella vista 3D per posizionarlo.",
+    empty: "Il modello è vuoto. Trascina un pezzo dal catalogo nella vista 3D per posizionarlo.",
     partsOne: "pezzo",
     partsMany: "pezzi",
     hide: "Nascondi",
@@ -230,6 +230,8 @@ export const it: Strings = {
     mouse: {
       click: "Clic",
       drag: "Trascina",
+      dragFromCatalog: "Trascina un pezzo dal catalogo",
+      place: "Posizionalo dove lo rilasci",
       dragPart: "Trascina un pezzo",
       dragEmpty: "Trascina su uno spazio vuoto",
       rightClick: "Clic destro",
@@ -329,7 +331,7 @@ export const it: Strings = {
     parts: "Pezzi",
     selected: "Selezionati",
     renderer: "Renderer",
-    placing: "Fai clic per posizionare",
-    placingStop: "Esc per interrompere",
+    placing: "Rilascia per posizionare",
+    placingStop: "Esc per annullare",
   },
 };

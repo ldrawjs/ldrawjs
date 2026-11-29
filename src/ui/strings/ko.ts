@@ -141,7 +141,7 @@ export const ko: Strings = {
 
   model: {
     title: "모델",
-    empty: "모델이 비어 있습니다. 카탈로그에서 부품을 고른 다음 3D 보기를 클릭해 배치하세요.",
+    empty: "모델이 비어 있습니다. 카탈로그에서 부품을 3D 보기로 드래그해 배치하세요.",
     partsOne: "개",
     partsMany: "개",
     hide: "숨기기",
@@ -229,6 +229,8 @@ export const ko: Strings = {
     mouse: {
       click: "클릭",
       drag: "드래그",
+      dragFromCatalog: "카탈로그에서 부품 드래그",
+      place: "놓은 곳에 배치",
       dragPart: "부품 드래그",
       dragEmpty: "빈 곳에서 드래그",
       rightClick: "오른쪽 클릭",
@@ -327,7 +329,7 @@ export const ko: Strings = {
     parts: "부품",
     selected: "선택됨",
     renderer: "렌더러",
-    placing: "클릭하여 배치",
-    placingStop: "Esc로 중지",
+    placing: "놓아서 배치",
+    placingStop: "Esc로 취소",
   },
 };

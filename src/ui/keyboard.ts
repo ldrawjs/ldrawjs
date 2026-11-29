@@ -299,6 +299,7 @@ export function helpTabs(mac = onMac): HelpTab[] {
         {
           title: t.sections.mouse,
           rows: [
+            { label: m.place, keys: [m.dragFromCatalog] },
             { label: m.select, keys: [m.click] },
             { label: m.selectMore, keys: [shift + m.click] },
             { label: m.move, keys: [m.dragPart] },

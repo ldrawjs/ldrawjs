@@ -142,7 +142,7 @@ export const ja: Strings = {
 
   model: {
     title: "モデル",
-    empty: "モデルは空です。カタログでパーツを選び、3D ビューをクリックして配置します。",
+    empty: "モデルは空です。カタログからパーツを 3D ビューへドラッグして配置します。",
     partsOne: "個",
     partsMany: "個",
     hide: "隠す",
@@ -230,6 +230,8 @@ export const ja: Strings = {
     mouse: {
       click: "クリック",
       drag: "ドラッグ",
+      dragFromCatalog: "カタログからパーツをドラッグ",
+      place: "離した場所に配置",
       dragPart: "パーツをドラッグ",
       dragEmpty: "何もない場所でドラッグ",
       rightClick: "右クリック",
@@ -328,7 +330,7 @@ export const ja: Strings = {
     parts: "パーツ",
     selected: "選択",
     renderer: "レンダラー",
-    placing: "クリックして配置",
-    placingStop: "Esc で終了",
+    placing: "離して配置",
+    placingStop: "Esc でキャンセル",
   },
 };

@@ -18,7 +18,16 @@ export {
   type PaletteGroup,
 } from "./colors";
 export { libraryUrls, loadConfig, parseConfig, type AppConfig, type LibraryUrls } from "./config";
-export { parseStuds, placeStuds, StudField, studMates, studsFrom, type StudPoint } from "./connectors";
+export {
+  parseStuds,
+  placeStuds,
+  StudField,
+  studMates,
+  studOnFace,
+  studsFrom,
+  type StudMate,
+  type StudPoint,
+} from "./connectors";
 export {
   EditorDocument,
   UNTITLED,

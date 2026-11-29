@@ -202,7 +202,7 @@ export const ModelPanel: Component = () => {
         }
         onContextMenu={(event) => openMenu(event, [part().id])}
       >
-        <img src={editor.library.urls.thumbnail(part().part)} alt="" loading="lazy" draggable={false} />
+        <img src={editor.library.urls.thumbnail(part().part)} alt="" loading="lazy" draggable="false" />
         <span
           class="swatch"
           style={{ "--swatch": swatchFill(editor.library.colors.resolve(part().color)) }}

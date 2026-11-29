@@ -142,7 +142,7 @@ export const nl: Strings = {
 
   model: {
     title: "Model",
-    empty: "Het model is leeg. Kies een onderdeel in de catalogus en klik in de 3D-weergave om het te plaatsen.",
+    empty: "Het model is leeg. Sleep een onderdeel uit de catalogus naar de 3D-weergave om het te plaatsen.",
     partsOne: "onderdeel",
     partsMany: "onderdelen",
     hide: "Verbergen",
@@ -230,6 +230,8 @@ export const nl: Strings = {
     mouse: {
       click: "Klik",
       drag: "Slepen",
+      dragFromCatalog: "Een onderdeel uit de catalogus slepen",
+      place: "Het plaatsen waar het wordt losgelaten",
       dragPart: "Een onderdeel slepen",
       dragEmpty: "Slepen op lege ruimte",
       rightClick: "Rechtsklik",
@@ -328,7 +330,7 @@ export const nl: Strings = {
     parts: "Onderdelen",
     selected: "Geselecteerd",
     renderer: "Renderer",
-    placing: "Klik om te plaatsen",
-    placingStop: "Esc om te stoppen",
+    placing: "Laat los om te plaatsen",
+    placingStop: "Esc om te annuleren",
   },
 };
