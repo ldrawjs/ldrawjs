@@ -33,6 +33,7 @@ export const AboutPage: Component<{ onClose: () => void }> = (props) => {
           </For>
         </ul>
         <p class="about-legal">{t.license}</p>
+        <p class="about-legal">{t.connections}</p>
         <p class="about-legal">{t.independent}</p>
         <p class="about-legal">{t.builtWith}</p>
       </div>

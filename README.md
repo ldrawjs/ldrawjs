@@ -21,10 +21,13 @@ the list of what it cannot do yet is further down, and it is not short.
 - **Parts catalog.** Search some 24,000 parts by id, by words in the name
   ("brick 2x4" and "brick 2 x 4" both work) or by keyword, and filter by
   category. Printed parts, stickers and aliases are hidden until asked for.
-- **Building.** Pick a part and click to place it. It lands on the grid, on
-  top of whatever is under the cursor. **Edit → Snap** sets how fine that
-  grid is, from a whole stud down to a single LDraw unit; placing, dragging
-  and the `A` `D` keys all go by it.
+- **Building.** Pick a part and click to place it. Over other parts it goes
+  onto their studs: its own stud holes are pulled onto the nearest studs
+  under the cursor, and the same when a part is dragged. Elsewhere it lands
+  on the grid, on top of whatever is under the cursor. **Edit → Snap** sets
+  how fine that grid is, from a whole stud down to a single LDraw unit, and
+  has **Snap to Studs** to turn the pull of the studs off; the `A` `D` keys
+  go by the grid alone.
 - **Editing.** Drag parts around, select with a click or a dragged rectangle,
   turn, tip, duplicate, delete. Everything can be undone.
 - **Groups.** Group parts to keep them together: a click on one selects them
@@ -102,10 +105,12 @@ mouse, and the rest of the interface.
 
 ## What it does not do yet
 
-- **No snapping to studs and no collision checks.** A part lands by its
-  bounding box, in steps of one plate. That is right for bricks and plates and
-  wrong for anything that connects sideways or at an angle, and nothing stops
-  one part being placed inside another.
+- **Only studs connect, and there are no collision checks.** A part goes onto
+  studs where it would also come to rest by its bounding box, which is right
+  for building upwards and rarely finds a stud that points sideways. Pins,
+  axles, clips and hinges do not connect at all, and a part that has no
+  connection data lands by its box and the grid. Nothing stops one part being
+  placed inside another.
 - **No sub-models, building steps or instructions.** An `.mpd` file with
   sub-models opens as one flat model. To protect the original, such a file is
   never saved over itself.
@@ -199,6 +204,12 @@ community, which is licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Every converted
 part file carries its author and licence. LDraw™ is a trademark owned and
 licensed by the Jessiman Estate.
+
+Where parts join comes from the
+[LDCad Shadow Library](https://github.com/RolandMelkert/LDCadShadowLibrary),
+by Roland Melkert and its contributors, which is licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app
+loads that data from the parts library and does not contain it.
 
 This is an independent, community project. It is not affiliated with,
 sponsored by or endorsed by any toy manufacturer.

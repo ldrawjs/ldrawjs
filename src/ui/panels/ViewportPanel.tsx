@@ -44,6 +44,10 @@ export const ViewportPanel: Component = () => {
     () => ({ view: viewport(), step: editor.snapStep() }),
     ({ view, step }) => view?.setSnapStep(step),
   );
+  createEffect(
+    () => ({ view: viewport(), on: editor.studSnap() }),
+    ({ view, on }) => view?.setStudSnap(on),
+  );
 
   createEffect(
     () => ({ view: viewport(), look: grid.settings() }),

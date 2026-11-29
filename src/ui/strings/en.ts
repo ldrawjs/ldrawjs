@@ -82,6 +82,8 @@ export const en = {
       1: "Fine",
     },
     unit: "LDU",
+    /** Whether a part held over the studs of another is pulled onto them. */
+    toStuds: "Snap to Studs",
   },
 
   docks: {
@@ -186,6 +188,8 @@ export const en = {
     },
     license:
       "The code is released under the MIT license. The part shapes, names and colors come from the LDraw parts library, the work of the LDraw community, licensed under CC BY 4.0. LDraw™ is a trademark owned and licensed by the Jessiman Estate.",
+    connections:
+      "Where parts join comes from the LDCad Shadow Library, by Roland Melkert and its contributors, licensed under CC BY-SA 4.0.",
     independent:
       "This is an independent, community project. It is not affiliated with, sponsored by or endorsed by any toy manufacturer.",
     builtWith: "Built with three.js, Solid and Vite.",

@@ -76,6 +76,7 @@ export const ko: Strings = {
       1: "미세",
     },
     unit: "LDU",
+    toStuds: "스터드에 스냅",
   },
 
   docks: {
@@ -179,6 +180,8 @@ export const ko: Strings = {
     },
     license:
       "코드는 MIT 라이선스로 공개됩니다. 부품의 모양, 이름, 색상은 LDraw 커뮤니티가 만든 LDraw 부품 라이브러리에서 가져온 것으로, CC BY 4.0 라이선스를 따릅니다. LDraw™는 Jessiman Estate가 소유하고 라이선스를 부여하는 상표입니다.",
+    connections:
+      "부품이 결합되는 위치 정보는 Roland Melkert와 기여자들의 LDCad Shadow Library에서 가져왔으며, CC BY-SA 4.0으로 라이선스됩니다.",
     independent:
       "이것은 독립적인 커뮤니티 프로젝트입니다. 어떤 완구 제조사와도 제휴하지 않았으며, 후원이나 승인도 받지 않았습니다.",
     builtWith: "three.js, Solid, Vite로 만들었습니다.",

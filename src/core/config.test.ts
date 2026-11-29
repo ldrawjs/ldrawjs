@@ -42,6 +42,7 @@ describe("libraryUrls", () => {
   it("builds part and thumbnail addresses from a part id", () => {
     expect(urls.part("3001")).toBe("https://cdn.example/lib/parts/3001.glb");
     expect(urls.thumbnail("3626bp01")).toBe("https://cdn.example/lib/thumbnails/3626bp01.png");
+    expect(urls.connectors("3001")).toBe("https://cdn.example/lib/connectors/3001.json");
   });
 
   it("keeps an unusual id from escaping its folder", () => {

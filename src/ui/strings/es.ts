@@ -76,6 +76,7 @@ export const es: Strings = {
       1: "Fino",
     },
     unit: "LDU",
+    toStuds: "Ajustar a las espigas",
   },
 
   docks: {
@@ -180,6 +181,8 @@ export const es: Strings = {
     },
     license:
       "El código se publica bajo la licencia MIT. Las formas, los nombres y los colores de las piezas proceden de la biblioteca de piezas LDraw, obra de la comunidad LDraw, con licencia CC BY 4.0. LDraw™ es una marca propiedad de Jessiman Estate, que concede su licencia.",
+    connections:
+      "Los puntos de unión de las piezas provienen de la LDCad Shadow Library, de Roland Melkert y sus colaboradores, con licencia CC BY-SA 4.0.",
     independent:
       "Este es un proyecto comunitario independiente. No está afiliado a ningún fabricante de juguetes, ni patrocinado ni respaldado por ninguno.",
     builtWith: "Hecho con three.js, Solid y Vite.",

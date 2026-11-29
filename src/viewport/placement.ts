@@ -3,7 +3,9 @@
  *
  * All of this is in LDraw space: LDU, with -Y up. There is no knowledge of
  * studs and tubes here, only of boxes: a part lands with its edges on the
- * grid, resting on whatever is highest underneath it.
+ * grid, resting on whatever is highest underneath it. Where the parts have
+ * studs that meet, `core/connectors.ts` has the say instead, and what is here
+ * is what it is checked against and what is fallen back on.
  */
 
 import type { Box, PointXZ } from "../core";
@@ -41,6 +43,14 @@ export function snapToGrid(cursor: PointXZ, box: Box, step: number, grab: PointX
     x: snap(cursor.x - (grab.x - box.min[0]), step) - box.min[0] + 0,
     z: snap(cursor.z - (grab.z - box.min[2]), step) - box.min[2] + 0,
   };
+}
+
+/**
+ * The origin that puts the part under the cursor exactly, with nothing
+ * snapped: where it is held, before anything pulls at it.
+ */
+export function freeOrigin(cursor: PointXZ, box: Box, grab: PointXZ = middle(box)): PointXZ {
+  return { x: cursor.x - grab.x + 0, z: cursor.z - grab.z + 0 };
 }
 
 /**

@@ -116,20 +116,28 @@ export function fileMenu(files: FileActions): MenuItem[] {
   ];
 }
 
-/** How far apart the places are that parts snap to: a submenu, with the step in force ticked. */
+/**
+ * What parts snap to: a submenu. The step of the grid, with the one in
+ * force ticked, and under it whether studs pull a part onto them.
+ */
 function snapMenu(editor: Editor): Submenu {
   const t = strings.snap;
+  const toStuds = editor.studSnap();
   return {
     label: t.title,
     enabled: true,
-    items: SNAP_STEPS.map((step) => ({
-      label: t.steps[step],
-      detail: `${step} ${t.unit}`,
-      enabled: true,
-      checked: editor.snapStep() === step,
-      radio: true,
-      run: () => editor.setSnapStep(step),
-    })),
+    items: [
+      ...SNAP_STEPS.map((step) => ({
+        label: t.steps[step],
+        detail: `${step} ${t.unit}`,
+        enabled: true,
+        checked: editor.snapStep() === step,
+        radio: true,
+        run: () => editor.setSnapStep(step),
+      })),
+      "separator",
+      { label: t.toStuds, enabled: true, checked: toStuds, run: () => editor.setStudSnap(!toStuds) },
+    ],
   };
 }
 

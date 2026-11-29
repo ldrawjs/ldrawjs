@@ -14,6 +14,12 @@ export interface Library {
   /** Downloads the GLB of one part. Rejects if the part does not exist. */
   fetchPart(id: string): Promise<ArrayBuffer>;
   /**
+   * Downloads the list of one part's connectors, as the file has it; see
+   * `parseStuds`. Rejects if there is no such file: the library may be older
+   * than the part.
+   */
+  fetchConnectors(id: string): Promise<unknown>;
+  /**
    * The parts catalog. Downloaded the first time it is asked for, since it
    * is the one large data file and the 3D view does not need it.
    */
@@ -39,6 +45,7 @@ export async function loadLibrary(configUrl?: string): Promise<Library> {
     colors,
     defaultModelUrl: config.defaultModel,
     fetchPart: async (id) => (await fetchOk(urls.part(id))).arrayBuffer(),
+    fetchConnectors: async (id) => (await fetchOk(urls.connectors(id))).json(),
     loadCatalog: () => {
       if (!catalog) {
         catalog = fetchOk(urls.catalog)

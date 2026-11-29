@@ -83,6 +83,7 @@ export const pl: Strings = {
       1: "Dokładne",
     },
     unit: "LDU",
+    toStuds: "Przyciągaj do wypustek",
   },
 
   docks: {
@@ -187,6 +188,8 @@ export const pl: Strings = {
     },
     license:
       "Kod jest udostępniany na licencji MIT. Kształty, nazwy i kolory części pochodzą z biblioteki części LDraw, dzieła społeczności LDraw, na licencji CC BY 4.0. LDraw™ jest znakiem towarowym należącym do Jessiman Estate i przez niego licencjonowanym.",
+    connections:
+      "Informacje o łączeniu części pochodzą z LDCad Shadow Library, autorstwa Rolanda Melkerta i współtwórców, na licencji CC BY-SA 4.0.",
     independent:
       "To niezależny projekt społecznościowy. Nie jest powiązany z żadnym producentem zabawek ani przez żadnego sponsorowany lub wspierany.",
     builtWith: "Zbudowano przy użyciu three.js, Solid i Vite.",

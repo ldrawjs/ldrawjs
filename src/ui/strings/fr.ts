@@ -76,6 +76,7 @@ export const fr: Strings = {
       1: "Fin",
     },
     unit: "LDU",
+    toStuds: "Aimanter aux tenons",
   },
 
   docks: {
@@ -181,6 +182,8 @@ export const fr: Strings = {
     },
     license:
       "Le code est publié sous licence MIT. Les formes, les noms et les couleurs des pièces proviennent de la bibliothèque de pièces LDraw, œuvre de la communauté LDraw, sous licence CC BY 4.0. LDraw™ est une marque détenue et concédée sous licence par le Jessiman Estate.",
+    connections:
+      "Les points d'assemblage des pièces viennent de la LDCad Shadow Library, de Roland Melkert et de ses contributeurs, sous licence CC BY-SA 4.0.",
     independent:
       "Ceci est un projet communautaire indépendant. Il n'est affilié à aucun fabricant de jouets, ni parrainé ou approuvé par l'un d'eux.",
     builtWith: "Réalisé avec three.js, Solid et Vite.",

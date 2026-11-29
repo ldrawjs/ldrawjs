@@ -38,6 +38,7 @@ const library: Library = {
   colors: new ColorTable([]),
   defaultModelUrl: null,
   fetchPart: () => Promise.reject(new Error("not available in tests")),
+  fetchConnectors: () => Promise.reject(new Error("not available in tests")),
   loadCatalog: () => Promise.resolve(catalog),
 };
 
@@ -763,13 +764,35 @@ describe("the menus of the top bar", () => {
     dispose();
   });
 
+  it("Edit turns the pull of studs off and on again, with a tick while it is on", () => {
+    const { editor, dispose } = setup();
+    const toStuds = () => entry(submenu(editMenu(editor), "Snap"), "Snap to Studs");
+    expect(editor.studSnap()).toBe(true);
+    expect(toStuds().checked).toBe(true);
+    expect(toStuds().radio).toBeUndefined();
+
+    toStuds().run();
+    flush();
+    expect(editor.studSnap()).toBe(false);
+    expect(toStuds().checked).toBe(false);
+
+    toStuds().run();
+    flush();
+    expect(editor.studSnap()).toBe(true);
+    // The step of the grid is its own setting, and stays as it was.
+    expect(editor.snapStep()).toBe(20);
+    dispose();
+  });
+
   it("Edit sets the step that parts move and snap by, and ticks the one in force", () => {
     const { editor, document, dispose } = setup();
     lookFrom(editor, FRONT);
     const snap = () => submenu(editMenu(editor), "Snap");
-    const ticked = () => entries(snap()).filter((item) => item.checked).map((item) => item.label);
+    // The steps are a choice of one; what else the submenu has is not.
+    const steps = () => entries(snap()).filter((item) => item.radio);
+    const ticked = () => steps().filter((item) => item.checked).map((item) => item.label);
 
-    expect(entries(snap()).map((item) => [item.label, item.detail])).toEqual([
+    expect(steps().map((item) => [item.label, item.detail])).toEqual([
       ["1 Stud", "20 LDU"],
       ["1/2 Stud", "10 LDU"],
       ["1/4 Stud", "5 LDU"],

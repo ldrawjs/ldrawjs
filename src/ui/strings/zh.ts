@@ -79,6 +79,7 @@ export const zh: Strings = {
       1: "精细",
     },
     unit: "LDU",
+    toStuds: "吸附到凸点",
   },
 
   docks: {
@@ -182,6 +183,8 @@ export const zh: Strings = {
     },
     license:
       "代码以 MIT 许可证发布。零件的形状、名称和颜色来自 LDraw 零件库，这是 LDraw 社区的成果，采用 CC BY 4.0 许可。LDraw™ 是 Jessiman Estate 拥有并授权的商标。",
+    connections:
+      "零件连接位置的信息来自 Roland Melkert 及其贡献者的 LDCad Shadow Library，以 CC BY-SA 4.0 授权。",
     independent: "这是一个独立的社区项目，与任何玩具制造商均无关联，也未获得其赞助或认可。",
     builtWith: "使用 three.js、Solid 和 Vite 构建。",
   },
