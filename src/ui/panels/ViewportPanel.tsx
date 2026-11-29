@@ -1,10 +1,21 @@
 import { createEffect, createSignal, onSettled, Show, useContext, type Component } from "solid-js";
 
-import { Viewport } from "../../viewport";
+import type { Viewport } from "../../viewport";
 import { ColorModeContext } from "../color-mode";
 import { EditorContext } from "../editor";
 import { MenuContext, selectionMenu } from "../menu";
 import { strings } from "../strings";
+
+/**
+ * The 3D view and the library that draws it are most of the app's code, and
+ * the one part of it that takes a while to arrive. They are fetched as a file
+ * of their own, so that the rest of the interface is up and usable meanwhile.
+ * The fetch starts as soon as the app does, not when the panel is first drawn.
+ */
+const viewportLayer = import("../../viewport");
+// A failure is told to whoever waits for it, below. This keeps the browser from
+// reporting one that nobody has started waiting for yet.
+viewportLayer.catch(() => {});
 
 /** Hosts the canvas. Everything drawn in it belongs to the viewport layer. */
 export const ViewportPanel: Component = () => {
@@ -44,39 +55,44 @@ export const ViewportPanel: Component = () => {
     let disconnect: (() => void) | undefined;
     let cancelled = false;
 
-    Viewport.create({
-      canvas,
-      document: editor.document,
-      library: editor.library,
-      onError: editor.setMessage,
-      // A click on a part of a group selects the group.
-      onSelect: editor.pick,
-      onPlace: editor.placeAt,
-      onMove: editor.moveBy,
-      onMenu: ({ partId, x, y }) => {
-        // A right click on a part that is not selected is about that part; anywhere
-        // else it is about the selection as it stands.
-        if (partId && !editor.document.selection.has(partId)) editor.pick([partId], "replace");
-        menu.open({ x, y, items: selectionMenu(editor) });
-      },
-      // `?renderer=webgl` in the address: a way around a misbehaving WebGPU driver.
-      forceWebGL: new URLSearchParams(location.search).get("renderer") === "webgl",
-    }).then(
-      (view) => {
-        // The panel may have gone away while the graphics device was starting.
-        if (cancelled) return view.dispose();
-        created = view;
-        disconnect = editor.connectView(view);
-        if (import.meta.env.DEV) Object.assign(globalThis, { viewport: view });
-        editor.setRenderer(view.backend);
-        setViewport(view);
-        setState("ready");
-      },
-      (error: unknown) => {
-        console.error(error);
-        if (!cancelled) setState("failed");
-      },
-    );
+    const host = canvas;
+    viewportLayer
+      .then(({ Viewport }) =>
+        Viewport.create({
+          canvas: host,
+          document: editor.document,
+          library: editor.library,
+          onError: editor.setMessage,
+          // A click on a part of a group selects the group.
+          onSelect: editor.pick,
+          onPlace: editor.placeAt,
+          onMove: editor.moveBy,
+          onMenu: ({ partId, x, y }) => {
+            // A right click on a part that is not selected is about that part; anywhere
+            // else it is about the selection as it stands.
+            if (partId && !editor.document.selection.has(partId)) editor.pick([partId], "replace");
+            menu.open({ x, y, items: selectionMenu(editor) });
+          },
+          // `?renderer=webgl` in the address: a way around a misbehaving WebGPU driver.
+          forceWebGL: new URLSearchParams(location.search).get("renderer") === "webgl",
+        }),
+      )
+      .then(
+        (view) => {
+          // The panel may have gone away while the graphics device was starting.
+          if (cancelled) return view.dispose();
+          created = view;
+          disconnect = editor.connectView(view);
+          if (import.meta.env.DEV) Object.assign(globalThis, { viewport: view });
+          editor.setRenderer(view.backend);
+          setViewport(view);
+          setState("ready");
+        },
+        (error: unknown) => {
+          console.error(error);
+          if (!cancelled) setState("failed");
+        },
+      );
 
     return () => {
       cancelled = true;

@@ -9,6 +9,20 @@ export default defineConfig({
   base: "./",
   plugins: [solid()],
   server: { port: 5173, strictPort: true },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // The library that draws the 3D view is most of what the app downloads, and it changes
+          // only when it is upgraded. In a file of its own it keeps its name from one release of
+          // the app to the next, so a browser that has it does not fetch it again.
+          groups: [{ name: "three", test: /node_modules[\\/]three[\\/]/ }],
+        },
+      },
+    },
+    // That file is expected to be large; the limit is there to catch the app's own code growing.
+    chunkSizeWarningLimit: 1000,
+  },
   test: {
     // The core layer must run without a browser; so do the tests.
     environment: "node",
