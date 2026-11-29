@@ -2,6 +2,8 @@ import { createSignal, onSettled, Show, type Component } from "solid-js";
 
 import { EditorDocument, type Library } from "../core";
 import { startAutosave } from "./autosave";
+import { ColorModeContext, createColorMode } from "./color-mode";
+import { AboutPage } from "./components/AboutPage";
 import { ContextMenu } from "./components/ContextMenu";
 import { HelpPage } from "./components/HelpPage";
 import { createEditor, EditorContext } from "./editor";
@@ -29,6 +31,8 @@ export const App: Component<{ library: Library }> = (props) => {
   const files = createFileActions(editor);
   // Where the panels are docked; remembered by this browser.
   const workspace = createWorkspace();
+  // Light, dark or as the system has it; remembered by this browser too.
+  const colorMode = createColorMode();
 
   // One menu at a time, wherever it was asked for.
   const [menu, setMenu] = createSignal<MenuRequest | null>(null);
@@ -68,35 +72,40 @@ export const App: Component<{ library: Library }> = (props) => {
       <MenuContext value={menus}>
         <FilesContext value={files}>
           <WorkspaceContext value={workspace}>
-            <div
-              class="app"
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={onDrop}
-              // This is an application, not a page: the browser's menu (Back, Reload, View Source)
-              // has no place in it. Fields keep theirs, for copy and paste.
-              onContextMenu={(event) => {
-                if (!(event.target instanceof Element) || !event.target.closest("input, textarea")) {
-                  event.preventDefault();
-                }
-              }}
-            >
-              <TopBar />
-              <div class="workspace">
-                <DockView side="left" />
-                <div class="area-viewport">
-                  <ViewportPanel />
+            <ColorModeContext value={colorMode}>
+              <div
+                class="app"
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={onDrop}
+                // This is an application, not a page: the browser's menu (Back, Reload, View Source)
+                // has no place in it. Fields keep theirs, for copy and paste.
+                onContextMenu={(event) => {
+                  if (!(event.target instanceof Element) || !event.target.closest("input, textarea")) {
+                    event.preventDefault();
+                  }
+                }}
+              >
+                <TopBar />
+                <div class="workspace">
+                  <DockView side="left" />
+                  <div class="area-viewport">
+                    <ViewportPanel />
+                  </div>
+                  <DockView side="right" />
+                  <DockDragOverlay />
                 </div>
-                <DockView side="right" />
-                <DockDragOverlay />
+                <div class="area-status">
+                  <StatusBar />
+                </div>
               </div>
-              <div class="area-status">
-                <StatusBar />
-              </div>
-            </div>
-            <Show when={menu()}>{(request) => <ContextMenu request={request()} onClose={menus.close} />}</Show>
-            <Show when={editor.helpOpen()}>
-              <HelpPage onClose={() => editor.showHelp(false)} />
-            </Show>
+              <Show when={menu()}>{(request) => <ContextMenu request={request()} onClose={menus.close} />}</Show>
+              <Show when={editor.helpOpen()}>
+                <HelpPage onClose={() => editor.showHelp(false)} />
+              </Show>
+              <Show when={editor.aboutOpen()}>
+                <AboutPage onClose={() => editor.showAbout(false)} />
+              </Show>
+            </ColorModeContext>
           </WorkspaceContext>
         </FilesContext>
       </MenuContext>

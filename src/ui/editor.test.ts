@@ -763,6 +763,19 @@ describe("the menus of the top bar", () => {
     expect(editor.helpOpen()).toBe(true);
     dispose();
   });
+
+  it("Help opens the about page, and leaves the page of shortcuts down", () => {
+    const { editor, dispose } = setup();
+    expect(editor.aboutOpen()).toBe(false);
+    entry(helpMenu(editor), "About ldrawjs studio").run();
+    flush();
+    expect(editor.aboutOpen()).toBe(true);
+    expect(editor.helpOpen()).toBe(false);
+    editor.showAbout(false);
+    flush();
+    expect(editor.aboutOpen()).toBe(false);
+    dispose();
+  });
 });
 
 describe("keyboard shortcuts", () => {

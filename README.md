@@ -24,10 +24,14 @@ the list of what it cannot do yet is further down, and it is not short.
 - **Groups.** Group parts to keep them together: a click on one selects them
   all. Groups can hold groups, can be named, and are saved in the model file
   the way LeoCAD writes them.
-- **Menus.** File, Edit, Window and Help along the top, as in a desktop
+- **Menus.** File, Edit, View, Window and Help along the top, as in a desktop
   application, each item with its shortcut beside it. A right click on parts
   in the 3D view, or on their rows in the model list, brings up the same
-  editing commands at the cursor.
+  editing commands at the cursor. **Help → About** says which version is
+  running.
+- **Light and dark.** The app follows the system's colour scheme. The
+  **View** menu sets it to light or dark instead, and the browser remembers
+  the choice.
 - **Colours.** The LDraw palette of 320 colours, grouped and searchable. A
   click paints the selected parts.
 - **Files.** Opens and saves LDraw models (`.ldr`, `.mpd`), so models move

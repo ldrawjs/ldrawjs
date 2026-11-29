@@ -1,5 +1,6 @@
 import { createContext } from "solid-js";
 
+import { COLOR_MODES, type ColorModeControl } from "./color-mode";
 import { PANELS } from "./docks";
 import type { Editor } from "./editor";
 import type { FileActions } from "./files";
@@ -16,6 +17,8 @@ export type MenuItem =
       readonly enabled: boolean;
       /** For something that is on or off: a tick is shown when it is on. */
       readonly checked?: boolean;
+      /** For one of several of which exactly one is on: choosing it turns the others off. */
+      readonly radio?: boolean;
       readonly run: () => void;
     }
   | "separator";
@@ -103,9 +106,25 @@ export function editMenu(editor: Editor): MenuItem[] {
   ];
 }
 
+/** The View menu: light or dark, or whichever the system is set to. The one in force is ticked. */
+export function viewMenu(colorMode: ColorModeControl): MenuItem[] {
+  return COLOR_MODES.map((mode) => ({
+    label: strings.topBar.view.colorModes[mode],
+    enabled: true,
+    checked: colorMode.current() === mode,
+    radio: true,
+    run: () => colorMode.set(mode),
+  }));
+}
+
 /** The Help menu. */
 export function helpMenu(editor: Editor): MenuItem[] {
-  return [{ label: strings.topBar.help.shortcuts, shortcut: keyOf("help"), enabled: true, run: () => editor.showHelp(true) }];
+  const t = strings.topBar.help;
+  return [
+    { label: t.shortcuts, shortcut: keyOf("help"), enabled: true, run: () => editor.showHelp(true) },
+    "separator",
+    { label: t.about, enabled: true, run: () => editor.showAbout(true) },
+  ];
 }
 
 /** The Window menu: every kind of panel, ticked if it is open, and a way back to the layout the app starts with. */

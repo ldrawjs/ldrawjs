@@ -2,11 +2,15 @@ import { render } from "@solidjs/web";
 
 import { loadLibrary } from "./core";
 import { App } from "./ui/App";
+import { applyColorMode, storedColorMode } from "./ui/color-mode";
 import { strings } from "./ui/strings";
 import "./ui/styles.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root element");
+
+// Before anything is drawn, so that the app does not start in one mode and jump to another.
+applyColorMode(storedColorMode());
 
 try {
   // Small files (the settings and the colour table); everything else loads on demand.

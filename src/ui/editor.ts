@@ -133,6 +133,9 @@ export interface Editor {
   /** Whether the page that lists the shortcuts is up. */
   readonly helpOpen: Accessor<boolean>;
   showHelp(open: boolean): void;
+  /** Whether the page that says what the app is, and which version, is up. */
+  readonly aboutOpen: Accessor<boolean>;
+  showAbout(open: boolean): void;
 
   /** The parts catalog, once it has loaded; null until then, or if it cannot be. */
   readonly catalog: Accessor<Catalog | null>;
@@ -223,6 +226,7 @@ export function createEditor(document: EditorDocument, library: Library): Editor
   const [collapsed, setCollapsed] = createSignal<ReadonlySet<string>>(new Set());
   const [renaming, setRenaming] = createSignal<string | null>(null);
   const [helpOpen, setHelpOpen] = createSignal(false);
+  const [aboutOpen, setAboutOpen] = createSignal(false);
   const [selection, setSelection] = createSignal(document.selection);
   const [hidden, setHidden] = createSignal(document.hidden);
   const [catalog, setCatalog] = createSignal<Catalog | null>(null);
@@ -400,6 +404,8 @@ export function createEditor(document: EditorDocument, library: Library): Editor
 
     helpOpen,
     showHelp: (open) => void setHelpOpen(open),
+    aboutOpen,
+    showAbout: (open) => void setAboutOpen(open),
 
     connectView: (info) => {
       view = info;

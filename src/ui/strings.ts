@@ -9,6 +9,7 @@ export const strings = {
     menus: {
       file: "File",
       edit: "Edit",
+      view: "View",
       window: "Window",
       help: "Help",
     },
@@ -24,8 +25,16 @@ export const strings = {
       turnLeft: "Turn Left",
       turnRight: "Turn Right",
     },
+    view: {
+      colorModes: {
+        light: "Light Mode",
+        dark: "Dark Mode",
+        system: "System Mode",
+      },
+    },
     help: {
       shortcuts: "Keyboard and Mouse",
+      about: "About ldrawjs studio",
     },
     grid: "Grid",
     gridStepUnit: "LDU",
@@ -116,9 +125,30 @@ export const strings = {
     showAll: "Show All",
   },
 
+  dialog: {
+    close: "Close",
+  },
+
+  about: {
+    title: "About",
+    version: "Version",
+    description:
+      "A brick model editor that runs in the browser, built on the open LDraw parts library. Nothing to install, no account, no server: open the page and build.",
+    privacy: "Models are opened from this computer and saved to it. Nothing of them is sent anywhere.",
+    links: {
+      source: "Source code",
+      issues: "Report a problem",
+      ldraw: "LDraw.org",
+    },
+    license:
+      "The code is released under the MIT license. The part shapes, names and colors come from the LDraw parts library, the work of the LDraw community, licensed under CC BY 4.0. LDraw™ is a trademark owned and licensed by the Jessiman Estate.",
+    independent:
+      "This is an independent, community project. It is not affiliated with, sponsored by or endorsed by any toy manufacturer.",
+    builtWith: "Built with three.js, Solid and Vite.",
+  },
+
   help: {
     title: "Keyboard and mouse",
-    close: "Close",
     layoutNote:
       "Shortcuts go by where a key is on the keyboard, not by the letter it types, so they work the same in any keyboard language.",
     sections: {

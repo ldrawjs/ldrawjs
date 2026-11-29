@@ -85,7 +85,7 @@ export const ContextMenu: Component<{ request: MenuRequest; onClose: () => void 
             {(entry) => (
               <button
                 type="button"
-                role={entry().checked === undefined ? "menuitem" : "menuitemcheckbox"}
+                role={entry().checked === undefined ? "menuitem" : entry().radio ? "menuitemradio" : "menuitemcheckbox"}
                 aria-checked={entry().checked === undefined ? undefined : entry().checked ? "true" : "false"}
                 disabled={!entry().enabled}
                 onClick={() => {

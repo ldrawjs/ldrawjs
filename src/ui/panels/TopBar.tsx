@@ -1,13 +1,14 @@
 import { For, useContext, type Component } from "solid-js";
 
+import { ColorModeContext } from "../color-mode";
 import { EditorContext, GRID_STEPS, type GridStep } from "../editor";
 import { FilesContext } from "../files";
-import { editMenu, fileMenu, helpMenu, MenuContext, windowMenu, type MenuItem } from "../menu";
+import { editMenu, fileMenu, helpMenu, MenuContext, viewMenu, windowMenu, type MenuItem } from "../menu";
 import { strings } from "../strings";
 import { WorkspaceContext } from "../workspace";
 
 /** The menus of the bar, in the order they are written across it. */
-const MENUS = ["file", "edit", "window", "help"] as const;
+const MENUS = ["file", "edit", "view", "window", "help"] as const;
 type MenuId = (typeof MENUS)[number];
 
 /**
@@ -22,12 +23,14 @@ export const TopBar: Component = () => {
   const files = useContext(FilesContext);
   const menu = useContext(MenuContext);
   const workspace = useContext(WorkspaceContext);
+  const colorMode = useContext(ColorModeContext);
   const t = strings.topBar;
   let bar: HTMLElement | undefined;
 
   const itemsOf = (id: MenuId): MenuItem[] => {
     if (id === "file") return fileMenu(files);
     if (id === "edit") return editMenu(editor);
+    if (id === "view") return viewMenu(colorMode);
     if (id === "window") return windowMenu(workspace);
     return helpMenu(editor);
   };

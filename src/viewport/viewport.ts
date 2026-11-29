@@ -932,6 +932,15 @@ export class Viewport {
     this.#requestRender();
   };
 
+  /**
+   * Takes the colours from the page again. A change of the system's colour
+   * scheme is noticed here; any other change to the page's colours is not,
+   * and whoever makes it has to say so.
+   */
+  refreshTheme(): void {
+    this.#applyTheme();
+  }
+
   /** Takes the background, grid and highlight colours from the page's stylesheet. */
   readonly #applyTheme = (): void => {
     const style = getComputedStyle(this.#canvas);

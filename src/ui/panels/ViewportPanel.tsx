@@ -1,6 +1,7 @@
 import { createEffect, createSignal, onSettled, Show, useContext, type Component } from "solid-js";
 
 import { Viewport } from "../../viewport";
+import { ColorModeContext } from "../color-mode";
 import { EditorContext } from "../editor";
 import { MenuContext, selectionMenu } from "../menu";
 import { strings } from "../strings";
@@ -9,6 +10,7 @@ import { strings } from "../strings";
 export const ViewportPanel: Component = () => {
   const editor = useContext(EditorContext);
   const menu = useContext(MenuContext);
+  const colorMode = useContext(ColorModeContext);
   const [state, setState] = createSignal<"starting" | "ready" | "failed">("starting");
   // The viewport itself, once the graphics device is ready.
   const [viewport, setViewport] = createSignal<Viewport | null>(null);
@@ -28,6 +30,12 @@ export const ViewportPanel: Component = () => {
   createEffect(
     () => ({ view: viewport(), step: editor.gridStep() }),
     ({ view, step }) => view?.setGridStep(step),
+  );
+
+  // The 3D view takes its colours from the page, and has to be told when the page changes them.
+  createEffect(
+    () => ({ view: viewport(), mode: colorMode.mode() }),
+    ({ view }) => view?.refreshTheme(),
   );
 
   onSettled(() => {
