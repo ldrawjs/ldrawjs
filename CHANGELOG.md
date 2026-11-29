@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/ldrawjs/ldrawjs/compare/studio-v0.5.1...studio-v0.6.0) (2026-11-29)
+
+
+### Features
+
+* match studs as LeoCAD does, turn parts to fit, move handles, building steps ([ecfccf2](https://github.com/ldrawjs/ldrawjs/commit/ecfccf2fbfa5d7ebac7338bf803c21aee96d2105))
+
+
+### Bug Fixes
+
+* read past tube holes in connector files ([f8565d7](https://github.com/ldrawjs/ldrawjs/commit/f8565d7a43e6fdbdc006b7039bf5164c060750c0))
+
 ## [0.5.1](https://github.com/ldrawjs/ldrawjs/compare/studio-v0.5.0...studio-v0.5.1) (2026-11-29)
 
 
