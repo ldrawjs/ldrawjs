@@ -1,7 +1,7 @@
 {
   "name": "studio",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A brick model editor for the web, built on the LDraw parts library",
   "type": "module",
   "license": "MIT",
