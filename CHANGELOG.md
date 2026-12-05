@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/ldrawjs/ldrawjs/compare/studio-v0.6.2...studio-v0.7.0) (2026-12-05)
+
+
+### Features
+
+* analytics ([7ac22c7](https://github.com/ldrawjs/ldrawjs/commit/7ac22c703ea49cbedcf22ac88c9a6579b9a56a70))
+
 ## [0.6.2](https://github.com/ldrawjs/ldrawjs/compare/studio-v0.6.1...studio-v0.6.2) (2026-11-29)
 
 
